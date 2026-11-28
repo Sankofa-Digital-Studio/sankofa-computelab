@@ -4,9 +4,11 @@ import {
   GATE_QUESTIONS,
   GATE_RUBRIC,
   LEAK_GUIDANCE,
+  N5_GATES,
   N5_ROSTER,
   PRACTICAL_PROOF_CHECKS,
   REASSESSMENT_BANK,
+  getGateDefinition,
 } from './n5-gate-data.js'
 
 export const GATE_STORAGE_KEY = 'sankofa-n5-gate-v1'
@@ -157,6 +159,7 @@ export function createInitialGateStore() {
     credentialsByStudent: {},
     customRoster: [],
     recordsByStudent: {},
+    recordsByGate: {},
   }
 }
 
@@ -187,6 +190,8 @@ export function readGateStore(storage = globalThis.localStorage) {
       customRoster: Array.isArray(parsed.customRoster) ? parsed.customRoster : [],
       recordsByStudent:
         parsed.recordsByStudent && typeof parsed.recordsByStudent === 'object' ? parsed.recordsByStudent : {},
+      recordsByGate:
+        parsed.recordsByGate && typeof parsed.recordsByGate === 'object' ? parsed.recordsByGate : {},
     }
   } catch {
     return fallback
@@ -531,29 +536,89 @@ export function initialStudentRecord() {
 }
 
 /**
- * Retrieve the active signed-in student's Gate record, or null if signed out.
+ * Retrieve the active signed-in student's Gate record for gateId ('gate-01'..'gate-06'), or null if signed out.
  */
-export function getActiveStudentRecord(store) {
+export function getActiveStudentRecord(store, gateId = 'gate-01') {
   const code = store?.session?.studentCode
   if (!code) return null
-  return store.recordsByStudent?.[code] || initialStudentRecord()
+  if (gateId === 'gate-01') {
+    return store.recordsByStudent?.[code] || store.recordsByGate?.['gate-01']?.[code] || initialStudentRecord()
+  }
+  return store.recordsByGate?.[gateId]?.[code] || initialStudentRecord()
 }
 
 /**
- * Apply an updater function to the active student's record immutably.
+ * Apply an updater function to the active student's record for gateId immutably.
  */
-export function updateActiveStudentRecord(store, updaterFn) {
+export function updateActiveStudentRecord(store, updaterFn, gateId = 'gate-01') {
   const code = store?.session?.studentCode
   if (!code) return store
-  const current = getActiveStudentRecord(store)
+  const current = getActiveStudentRecord(store, gateId)
   const next = typeof updaterFn === 'function' ? updaterFn(current) : { ...current, ...updaterFn }
-  return {
-    ...store,
-    recordsByStudent: {
-      ...(store.recordsByStudent || {}),
+  const nextByGate = {
+    ...(store.recordsByGate || {}),
+    [gateId]: {
+      ...(store.recordsByGate?.[gateId] || {}),
       [code]: next,
     },
   }
+  return {
+    ...store,
+    recordsByGate: nextByGate,
+    ...(gateId === 'gate-01'
+      ? {
+          recordsByStudent: {
+            ...(store.recordsByStudent || {}),
+            [code]: next,
+          },
+        }
+      : {}),
+  }
+}
+
+/**
+ * Compute sequential unlock and lecturer-hold status across N5 Gates 01-06 for the active student.
+ */
+export function getGateSequenceStatus(store, lecturerDecision = null) {
+  const code = store?.session?.studentCode
+  const decisionCode = lecturerDecision?.decision || ''
+  const heldByLecturer = decisionCode === 'integrity_hold' || decisionCode === 'remediation_hold'
+  const lecturerReleasedAll = decisionCode === 'cleared_next_gate' || decisionCode === 'released'
+
+  return N5_GATES.map((gate, idx) => {
+    const rec = code ? getActiveStudentRecord(store, gate.id) : null
+    const completed = Boolean(rec?.finalSubmission)
+    const submitted = Boolean(rec?.submittedAt)
+    const inProgress = Boolean(rec?.startedAt && !rec?.submittedAt)
+    let unlocked = idx === 0
+    let lockReason = ''
+
+    if (idx > 0) {
+      const prevGate = N5_GATES[idx - 1]
+      const prevRec = code ? getActiveStudentRecord(store, prevGate.id) : null
+      const prevDone = Boolean(prevRec?.finalSubmission || prevRec?.submittedAt)
+      if (heldByLecturer && !completed && !submitted) {
+        unlocked = false
+        lockReason = `Held by lecturer (${decisionCode.replace(/_/g, ' ')})`
+      } else if (prevDone || lecturerReleasedAll || submitted || inProgress || completed) {
+        unlocked = true
+      } else {
+        unlocked = false
+        lockReason = `Submit ${prevGate.code} or request lecturer release`
+      }
+    }
+
+    return {
+      ...gate,
+      unlocked,
+      lockReason,
+      inProgress,
+      submitted,
+      completed,
+      percent: rec?.result?.percent ?? null,
+      receiptId: rec?.finalSubmission?.referenceId || '',
+    }
+  })
 }
 
 /**
@@ -832,16 +897,19 @@ export function isRecoveryComplete(record, drills = []) {
 /**
  * Lock and score the Gate attempt and assign targeted reassessment questions.
  */
-export function submitLockedGate(record, now = Date.now(), forceTimeout = false) {
+export function submitLockedGate(record, now = Date.now(), forceTimeout = false, gateId = 'gate-01') {
   const current = record || initialStudentRecord()
   if (current.submittedAt) return current
 
-  const result = scoreGateAttempt(current.answers, current.confidence, GATE_QUESTIONS)
+  const gateDef = getGateDefinition(gateId)
+  const questions = gateDef?.questions || GATE_QUESTIONS
+  const result = scoreGateAttempt(current.answers, current.confidence, questions)
   const selected = selectReassessmentQuestions(result.recommendedLeaks)
   const timedOut = Boolean(forceTimeout || isGateExpired(current, now))
 
   return {
     ...current,
+    gateId: gateDef.id,
     submittedAt: now,
     timedOut,
     result,
@@ -907,17 +975,18 @@ export function submitReassessment(record, answers = {}, now = Date.now()) {
 /**
  * Produce the tamper-evident final Gate submission receipt once gate (and recovery/reassessment if leaks exist) are complete.
  */
-export async function finalizeGateSubmission(session, record, now = Date.now()) {
+export async function finalizeGateSubmission(session, record, now = Date.now(), gateId = 'gate-01') {
   if (!session?.studentCode) {
     throw new Error('Cannot finalize submission without an active student session.')
   }
+  const gateDef = getGateDefinition(gateId)
   const zeroLeaks = hasZeroLeaks(record)
   const drills = getRecoveryDrillsForLeaks(record?.result?.recommendedLeaks || [])
   if (!record?.submittedAt) {
-    throw new Error('Cannot finalize Gate submission before completing the Gate attempt.')
+    throw new Error(`Cannot finalize ${gateDef.code} submission before completing the Gate attempt.`)
   }
   if (!zeroLeaks && (!isRecoveryComplete(record, drills) || !record?.reassessment?.result)) {
-    throw new Error('Cannot finalize Gate submission before gate attempt, recovery, and reassessment are complete.')
+    throw new Error(`Cannot finalize ${gateDef.code} submission before gate attempt, recovery, and reassessment are complete.`)
   }
 
   const evidenceFiles = (record.recovery?.evidenceFiles || []).map((item) =>
@@ -925,13 +994,14 @@ export async function finalizeGateSubmission(session, record, now = Date.now()) 
   ).filter(Boolean)
 
   const proofSummary = zeroLeaks
-    ? String(record.recovery?.proofSummary || '').trim() || 'Exempt — 100% Gate 01 mastery (0 leaks detected)'
+    ? String(record.recovery?.proofSummary || '').trim() || `Exempt — 100% ${gateDef.code} mastery (0 leaks detected)`
     : record.recovery.proofSummary
   const reassessmentScore = zeroLeaks
     ? 'Exempt (100% Gate score)'
     : `${record.reassessment.result.correct}/${record.reassessment.result.total}`
 
   const payload = JSON.stringify({
+    gateId: gateDef.id,
     studentCode: session.studentCode,
     deviceId: session.deviceId || '',
     submittedAt: now,
@@ -947,9 +1017,11 @@ export async function finalizeGateSubmission(session, record, now = Date.now()) 
 
   const digest = await sha256Hex(payload)
   const suffix = digest.slice(0, 8).toUpperCase()
-  const referenceId = `N5G1-${session.allocatedNumber || session.studentCode}-${suffix}`
+  const referenceId = `${gateDef.receiptPrefix}-${session.allocatedNumber || session.studentCode}-${suffix}`
 
   const finalSubmission = {
+    gateId: gateDef.id,
+    gateTitle: gateDef.title,
     referenceId,
     submittedAt: now,
     studentCode: session.studentCode,

@@ -90,6 +90,7 @@ export function TopicHub({
   summaryFilePrefix,
   summaryLabel,
   fileIdPrefix,
+  fileCourse = 'cpn5',
   modules = [],
   filters = [],
   consolidationLabel = '',
@@ -209,11 +210,16 @@ export function TopicHub({
       storeRef.current = nextStore
       writeTopicStore(storageKey, nextStore)
       const topicMatch = /topic([1-5])/.exec(storageKey)
-      if (topicMatch) {
+      const cloudKey = topicMatch
+        ? `topic${topicMatch[1]}`
+        : storageKey === 'sankofa-n6-modules-v1'
+          ? 'n6Hub'
+          : ''
+      if (cloudKey) {
         syncStudentCloudWorkspace({
           studentCode: ownerKey,
           topicStates: {
-            [`topic${topicMatch[1]}`]: nextStore.byOwner?.[ownerKey],
+            [cloudKey]: nextStore.byOwner?.[ownerKey],
           },
         }).catch(() => {})
       }
@@ -330,7 +336,7 @@ export function TopicHub({
           buffer,
           byteSize: file.size,
           studentCode: ownerKey,
-          course: 'cpn5',
+          course: fileCourse,
           contextTag: `${fileIdPrefix}-${activeModule.id}`,
           fileId,
         })
@@ -341,7 +347,7 @@ export function TopicHub({
           buffer,
           contentType: file.type || 'application/octet-stream',
           studentCode: ownerKey,
-          course: 'cpn5',
+          course: fileCourse,
           contextTag: `${fileIdPrefix}-${activeModule.id}`,
           receiptReferenceId: gateStore?.recordsByStudent?.[ownerKey]?.finalSubmission?.referenceId || '',
         })
