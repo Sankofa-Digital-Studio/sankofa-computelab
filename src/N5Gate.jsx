@@ -19,15 +19,18 @@ import {
   UserPlus,
 } from 'lucide-react'
 import {
+  EXTRA_REASSESSMENT_BANK,
   GATE_DURATION_MINUTES,
   GATE_QUESTIONS,
   GATE_RUBRIC,
   GATE_SUBTITLE,
   GATE_TITLE,
   LEAK_GUIDANCE,
+  N5_GATES,
   N5_ROSTER,
   PRACTICAL_PROOF_CHECKS,
   REASSESSMENT_BANK,
+  getGateDefinition,
 } from './n5-gate-data.js'
 import {
   acknowledgeDiagnostics,
@@ -37,6 +40,7 @@ import {
   formatSubmissionReceiptText,
   getActiveStudentRecord,
   getAllRoster,
+  getGateSequenceStatus,
   getGateStage,
   getOrCreateDeviceId,
   getRecoveryDrillsForLeaks,
@@ -56,6 +60,7 @@ import {
 } from './n5-gate-engine.js'
 import { downloadFile, saveFiles } from './files.js'
 import { ingestOfficeFile, readOfficeIngestStore, recordOfficeInspection, writeOfficeIngestStore } from './office-ingest.js'
+import { readLecturerStore } from './lecturer-engine.js'
 import { syncStudentCloudWorkspace, uploadAndGradeOfficeArtifact } from './phase3-client.js'
 import { Header } from './ui.jsx'
 
@@ -157,6 +162,7 @@ export function N5Gate({ notify, onNav }) {
   const [authBusy, setAuthBusy] = useState(false)
 
   // Exam & recovery UI state
+  const [activeGateId, setActiveGateId] = useState('gate-01')
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [confirmEarlySubmit, setConfirmEarlySubmit] = useState(false)
   const [showRationale, setShowRationale] = useState(false)
@@ -166,7 +172,12 @@ export function N5Gate({ notify, onNav }) {
 
   const session = store.session
   const pendingAuth = store.pendingAuth
-  const record = getActiveStudentRecord(store)
+  const activeGate = useMemo(() => getGateDefinition(activeGateId), [activeGateId])
+  const gateQuestions = activeGate.questions || GATE_QUESTIONS
+  const lecturerStore = useMemo(() => readLecturerStore(), [store, activeGateId])
+  const lecturerDecision = session ? lecturerStore?.gateDecisions?.[session.studentCode] || null : null
+  const gateSequence = useMemo(() => getGateSequenceStatus(store, lecturerDecision), [store, lecturerDecision])
+  const record = getActiveStudentRecord(store, activeGateId)
   const engineStage = getGateStage(session, record, nowMs)
 
   // Keep user on recovery until they click "Continue to Verification Reassessment"
@@ -185,7 +196,7 @@ export function N5Gate({ notify, onNav }) {
   const reassessmentQuestions = useMemo(() => {
     const ids = record?.reassessment?.questionIds || []
     if (ids.length > 0) {
-      const byId = new Map(REASSESSMENT_BANK.map((q) => [q.id, q]))
+      const byId = new Map([...REASSESSMENT_BANK, ...EXTRA_REASSESSMENT_BANK].map((q) => [q.id, q]))
       const resolved = ids.map((id) => byId.get(id)).filter(Boolean)
       if (resolved.length > 0) return resolved
     }
@@ -199,16 +210,16 @@ export function N5Gate({ notify, onNav }) {
     const timer = setInterval(() => {
       const current = Date.now()
       setNowMs(current)
-      const latestRecord = getActiveStudentRecord(storeRef.current)
+      const latestRecord = getActiveStudentRecord(storeRef.current, activeGateId)
       if (latestRecord && isGateExpired(latestRecord, current)) {
         commitStore((prev) =>
-          updateActiveStudentRecord(prev, (r) => submitLockedGate(r, current, true))
+          updateActiveStudentRecord(prev, (r) => submitLockedGate(r, current, true, activeGateId), activeGateId)
         )
-        notify?.('Time expired (50:00). Your Gate 01 attempt has been locked and scored.')
+        notify?.(`Time expired (${activeGate.durationMinutes}:00). Your ${activeGate.code} attempt has been locked and scored.`)
       }
     }, 500)
     return () => clearInterval(timer)
-  }, [stage, record?.endTime])
+  }, [stage, record?.endTime, activeGateId])
 
   function resetAuthFields() {
     setSecret('')
@@ -296,49 +307,49 @@ export function N5Gate({ notify, onNav }) {
   function handleStartLockedGate() {
     const now = Date.now()
     setNowMs(now)
-    commitStore((prev) => updateActiveStudentRecord(prev, (r) => startLockedGate(r, now)))
-    notify?.(`Gate 01 timer started (${GATE_DURATION_MINUTES} minutes).`)
+    commitStore((prev) => updateActiveStudentRecord(prev, (r) => startLockedGate(r, now), activeGateId))
+    notify?.(`${activeGate.code} timer started (${activeGate.durationMinutes} minutes).`)
   }
 
   function handleSelectGateAnswer(questionId, optionIndex) {
     const now = Date.now()
     setConfirmEarlySubmit(false)
     commitStore((prev) =>
-      updateActiveStudentRecord(prev, (r) => recordGateAnswer(r, questionId, optionIndex, now))
+      updateActiveStudentRecord(prev, (r) => recordGateAnswer(r, questionId, optionIndex, now), activeGateId)
     )
   }
 
   function handleSelectGateConfidence(questionId, level) {
     const now = Date.now()
     commitStore((prev) =>
-      updateActiveStudentRecord(prev, (r) => recordGateConfidence(r, questionId, level, now))
+      updateActiveStudentRecord(prev, (r) => recordGateConfidence(r, questionId, level, now), activeGateId)
     )
   }
 
   function handleSubmitLockedGate() {
-    const currentRecord = getActiveStudentRecord(storeRef.current)
-    const answeredCount = GATE_QUESTIONS.filter((q) =>
+    const currentRecord = getActiveStudentRecord(storeRef.current, activeGateId)
+    const answeredCount = gateQuestions.filter((q) =>
       Number.isInteger(currentRecord?.answers?.[q.id])
     ).length
-    if (answeredCount < Math.ceil(GATE_QUESTIONS.length / 2)) {
-      notify?.('Answer at least 6 of 12 questions before locking your Gate 01 attempt.')
+    if (answeredCount < Math.ceil(gateQuestions.length / 2)) {
+      notify?.(`Answer at least ${Math.ceil(gateQuestions.length / 2)} of ${gateQuestions.length} questions before locking your ${activeGate.code} attempt.`)
       return
     }
-    if (answeredCount < GATE_QUESTIONS.length && !confirmEarlySubmit) {
+    if (answeredCount < gateQuestions.length && !confirmEarlySubmit) {
       setConfirmEarlySubmit(true)
       return
     }
     const now = Date.now()
     commitStore((prev) =>
-      updateActiveStudentRecord(prev, (r) => submitLockedGate(r, now, false))
+      updateActiveStudentRecord(prev, (r) => submitLockedGate(r, now, false, activeGateId), activeGateId)
     )
     setConfirmEarlySubmit(false)
-    notify?.('Gate 01 locked and scored. Review your rubric and leak report.')
+    notify?.(`${activeGate.code} locked and scored. Review your rubric and leak report.`)
   }
 
   function handleAcknowledgeDiagnostics() {
     commitStore((prev) =>
-      updateActiveStudentRecord(prev, (r) => acknowledgeDiagnostics(r, Date.now()))
+      updateActiveStudentRecord(prev, (r) => acknowledgeDiagnostics(r, Date.now()), activeGateId)
     )
   }
 
@@ -360,7 +371,7 @@ export function N5Gate({ notify, onNav }) {
             },
           },
         }
-      })
+      }, activeGateId)
     )
   }
 
@@ -379,7 +390,7 @@ export function N5Gate({ notify, onNav }) {
             },
           },
         }
-      })
+      }, activeGateId)
     )
   }
 
@@ -392,7 +403,7 @@ export function N5Gate({ notify, onNav }) {
           confirmedAt: null,
           proofSummary: value,
         },
-      }))
+      }), activeGateId)
     )
   }
 
@@ -402,7 +413,7 @@ export function N5Gate({ notify, onNav }) {
     if (!file || !session?.studentCode) return
     setFileBusy(true)
     try {
-      const fileId = `n5g1-${session.studentCode}-${Date.now()}`
+      const fileId = `${activeGate.receiptPrefix.toLowerCase()}-${session.studentCode}-${Date.now()}`
       await saveFiles([{ id: fileId, blob: file }])
       let officeReport = null
       try {
@@ -413,7 +424,7 @@ export function N5Gate({ notify, onNav }) {
           byteSize: file.size,
           studentCode: session.studentCode,
           course: 'cpn5',
-          contextTag: 'n5-gate-01-recovery',
+          contextTag: `${activeGate.id}-recovery`,
           fileId,
         })
         const nextOffice = recordOfficeInspection(readOfficeIngestStore(), officeReport)
@@ -424,7 +435,7 @@ export function N5Gate({ notify, onNav }) {
           contentType: file.type || 'application/octet-stream',
           studentCode: session.studentCode,
           course: 'cpn5',
-          contextTag: 'n5-gate-01-recovery',
+          contextTag: `${activeGate.id}-recovery`,
           receiptReferenceId: record?.finalSubmission?.referenceId || '',
         })
         if (cloud?.ok && cloud.artifact) {
@@ -450,7 +461,7 @@ export function N5Gate({ notify, onNav }) {
               },
             ],
           },
-        }))
+        }), activeGateId)
       )
       notify?.(
         officeReport?.leakWarnings?.length
@@ -472,7 +483,7 @@ export function N5Gate({ notify, onNav }) {
           ...r.recovery,
           evidenceFiles: (r.recovery?.evidenceFiles || []).filter((item) => item.id !== fileId),
         },
-      }))
+      }), activeGateId)
     )
   }
 
@@ -485,7 +496,7 @@ export function N5Gate({ notify, onNav }) {
           ...r.recovery,
           confirmedAt: Date.now(),
         },
-      }))
+      }), activeGateId)
     )
     notify?.('Recovery verified. Complete the 3 fresh reassessment questions.')
   }
@@ -498,7 +509,7 @@ export function N5Gate({ notify, onNav }) {
           ...r.recovery,
           confirmedAt: null,
         },
-      }))
+      }), activeGateId)
     )
   }
 
@@ -513,7 +524,7 @@ export function N5Gate({ notify, onNav }) {
             [questionId]: optionIndex,
           },
         },
-      }))
+      }), activeGateId)
     )
   }
 
@@ -525,7 +536,7 @@ export function N5Gate({ notify, onNav }) {
       return
     }
     commitStore((prev) =>
-      updateActiveStudentRecord(prev, (r) => submitReassessment(r, answers, Date.now()))
+      updateActiveStudentRecord(prev, (r) => submitReassessment(r, answers, Date.now()), activeGateId)
     )
     notify?.('Reassessment verified. Review your final packet and submit.')
   }
@@ -534,16 +545,29 @@ export function N5Gate({ notify, onNav }) {
     if (!session || !record) return
     setFinalBusy(true)
     try {
-      const updatedRecord = await finalizeGateSubmission(session, record, Date.now())
-      commitStore((prev) => updateActiveStudentRecord(prev, () => updatedRecord))
+      const updatedRecord = await finalizeGateSubmission(session, record, Date.now(), activeGateId)
+      let nextStoreSnapshot = null
+      commitStore((prev) => {
+        const next = updateActiveStudentRecord(prev, () => updatedRecord, activeGateId)
+        nextStoreSnapshot = next
+        return next
+      })
+      const studentGateMap = {}
+      for (const g of N5_GATES) {
+        const gRec = getActiveStudentRecord(nextStoreSnapshot || storeRef.current, g.id)
+        if (gRec?.submittedAt || gRec?.finalSubmission) {
+          studentGateMap[g.id] = gRec
+        }
+      }
       syncStudentCloudWorkspace({
         studentCode: session.studentCode,
         profile: session,
-        gateRecord: updatedRecord,
+        gateRecord: getActiveStudentRecord(nextStoreSnapshot || storeRef.current, 'gate-01'),
+        gateRecordsByGate: studentGateMap,
       }).catch(() => {})
-      notify?.('N5 Gate 01 submitted and sealed with a SHA-256 verification digest.')
+      notify?.(`N5 ${activeGate.code} submitted and sealed with a SHA-256 verification digest.`)
     } catch (err) {
-      notify?.(err?.message || 'Unable to finalize Gate 01 submission.')
+      notify?.(err?.message || `Unable to finalize ${activeGate.code} submission.`)
     } finally {
       setFinalBusy(false)
     }
@@ -552,14 +576,14 @@ export function N5Gate({ notify, onNav }) {
   function handleDownloadReceipt() {
     if (!record?.finalSubmission) return
     const text = formatSubmissionReceiptText(record.finalSubmission)
-    triggerTextDownload(`N5-Gate-01-Receipt-${record.finalSubmission.studentCode}.txt`, text)
+    triggerTextDownload(`N5-${activeGate.code.replace(/\s+/g, '-')}-Receipt-${record.finalSubmission.studentCode}.txt`, text)
     notify?.('Submission receipt (.txt) downloaded.')
   }
 
   function handleDownloadFullPacket() {
     if (!record?.finalSubmission || !session) return
     const packet = {
-      gate: { title: GATE_TITLE, subtitle: GATE_SUBTITLE, durationMinutes: GATE_DURATION_MINUTES },
+      gate: { id: activeGate.id, title: activeGate.title, subtitle: activeGate.subtitle, durationMinutes: activeGate.durationMinutes },
       student: {
         studentCode: session.studentCode,
         firstName: session.firstName,
@@ -572,34 +596,34 @@ export function N5Gate({ notify, onNav }) {
       finalSubmission: record.finalSubmission,
     }
     triggerTextDownload(
-      `N5-Gate-01-Packet-${record.finalSubmission.studentCode}.json`,
+      `N5-${activeGate.code.replace(/\s+/g, '-')}-Packet-${record.finalSubmission.studentCode}.json`,
       JSON.stringify(packet, null, 2),
       'application/json;charset=utf-8'
     )
-    notify?.('Full Gate 01 packet (.json) downloaded.')
+    notify?.(`Full ${activeGate.code} packet (.json) downloaded.`)
   }
 
   function handleResetFreshCycle() {
-    commitStore((prev) => updateActiveStudentRecord(prev, () => createBlankRecord()))
+    commitStore((prev) => updateActiveStudentRecord(prev, () => createBlankRecord(), activeGateId))
     setConfirmResetCycle(false)
     setConfirmEarlySubmit(false)
     setShowRationale(false)
-    notify?.('Started a fresh N5 Gate 01 practice cycle.')
+    notify?.(`Started a fresh N5 ${activeGate.code} practice cycle.`)
   }
 
   const activeStepIdx = getActiveStepperIndex(stage)
   const zeroLeaks = hasZeroLeaks(record)
-  const answeredCount = GATE_QUESTIONS.filter((q) => Number.isInteger(record?.answers?.[q.id])).length
-  const remainingMs = record?.endTime ? Math.max(0, record.endTime - nowMs) : GATE_DURATION_MINUTES * 60_000
+  const answeredCount = gateQuestions.filter((q) => Number.isInteger(record?.answers?.[q.id])).length
+  const remainingMs = record?.endTime ? Math.max(0, record.endTime - nowMs) : activeGate.durationMinutes * 60_000
   const timerUrgent = remainingMs <= 5 * 60_000
   const recoveryReady = isRecoveryComplete(record, drills)
 
   return (
     <div className="n5g-shell">
       <Header
-        eyebrow="N5 PRIORITY ASSESSMENT GATE"
-        title={GATE_TITLE}
-        description={`${GATE_SUBTITLE} · 6-stage cycle: Sign-in, 50-min Locked Gate, Leak Report, Targeted Recovery, Reassessment & Sealed Submission.`}
+        eyebrow="N5 LOCKED INTERVENTION SEQUENCE · GATES 01–06"
+        title={activeGate.title}
+        description={`${activeGate.subtitle} · 6-stage cycle: Sign-in, 50-min Locked Gate, Leak Report, Targeted Recovery, Reassessment & Sealed Submission.`}
       >
         {onNav && (
           <button className="btn outline" type="button" onClick={() => onNav('overview')}>
@@ -629,7 +653,38 @@ export function N5Gate({ notify, onNav }) {
             </button>
           </div>
 
-          <ol className="n5g-stepper" aria-label="Gate 01 workflow steps">
+          <div className="button-row" style={{ marginTop: 10 }} role="tablist" aria-label="Select N5 Gate 01 to 06">
+            {gateSequence.map((g) => {
+              const isSelected = g.id === activeGateId
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  disabled={!g.unlocked}
+                  title={g.unlocked ? g.title : g.lockReason}
+                  className={isSelected ? 'btn primary' : 'btn outline'}
+                  style={{ minHeight: 36, padding: '0 12px', fontSize: '.82rem', opacity: g.unlocked ? 1 : 0.6 }}
+                  onClick={() => {
+                    setActiveGateId(g.id)
+                    setConfirmEarlySubmit(false)
+                    setConfirmResetCycle(false)
+                    setShowRationale(false)
+                  }}
+                >
+                  {!g.unlocked && <Lock size={13} />}
+                  {g.completed && <CheckCircle2 size={13} />}
+                  <span>
+                    {g.code}
+                    {g.completed && g.percent !== null ? ` (${g.percent}%)` : !g.unlocked ? ' · Locked' : ''}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <ol className="n5g-stepper" aria-label={`${activeGate.code} workflow steps`}>
             {STEPPER_ITEMS.map((item, index) => {
               const exemptStep = zeroLeaks && (item.key === 'recovery' || item.key === 'reassessment')
               const isDone = stage === 'submitted' ? true : exemptStep || index < activeStepIdx
@@ -731,10 +786,10 @@ export function N5Gate({ notify, onNav }) {
           ) : (
             <div>
               <div className="eyebrow">STUDENT ACCESS &amp; SESSION LOCK</div>
-              <h2 id="n5g-auth-heading">Sign in to N5 Gate 01</h2>
+              <h2 id="n5g-auth-heading">Sign in to N5 Gates 01–06</h2>
               <p>
-                Verify your allocated number and surname to bind Gate 01 to your student record on
-                this device.
+                Verify your allocated number and surname to bind N5 Gates 01–06 to your student
+                record on this device.
               </p>
 
               <div className="segmented" role="tablist" aria-label="Student registration mode" style={{ marginTop: 12 }}>
@@ -921,11 +976,12 @@ export function N5Gate({ notify, onNav }) {
       {/* STAGE 2: BRIEFING & SEQUENCE LOCK */}
       {stage === 'briefing' && (
         <section className="n5g-panel" aria-labelledby="n5g-briefing-heading">
-          <div className="eyebrow">STAGE 1 · GATE BRIEFING &amp; SEQUENCE LOCK</div>
-          <h2 id="n5g-briefing-heading">Ready to start N5 Gate 01</h2>
+          <div className="eyebrow">STAGE 1 · {activeGate.code.toUpperCase()} BRIEFING &amp; SEQUENCE LOCK</div>
+          <h2 id="n5g-briefing-heading">Ready to start N5 {activeGate.code}</h2>
           <p>
-            Once you start, your <strong>{GATE_DURATION_MINUTES}-minute fixed clock</strong> begins
-            immediately and cannot be paused or reset. Answer all 12 questions (100 marks total)
+            {activeGate.target}{' '}
+            Once you start, your <strong>{activeGate.durationMinutes}-minute fixed clock</strong> begins
+            immediately and cannot be paused or reset. Answer all {gateQuestions.length} questions (100 marks total)
             before progressing to your leak profile, targeted recovery drills, and reassessment.
           </p>
 
@@ -934,8 +990,9 @@ export function N5Gate({ notify, onNav }) {
             <div>
               <strong>Enforced Read → Plan → Execute → Verify rules</strong>
               <div className="compact">
-                12 diagnostic &amp; practical control items · 100 total marks · Critical-leak
+                {gateQuestions.length} diagnostic &amp; practical control items · 100 total marks · Critical-leak
                 deductions apply if core file, formula, or print checks are missed.
+                {activeGate.eraNote ? ` · ${activeGate.eraNote}` : ''}
               </div>
             </div>
           </div>
@@ -955,7 +1012,7 @@ export function N5Gate({ notify, onNav }) {
 
           <div className="button-row" style={{ marginTop: 14 }}>
             <button className="btn primary" type="button" onClick={handleStartLockedGate}>
-              <Lock size={16} /> Start Locked Gate 01 ({GATE_DURATION_MINUTES} min)
+              <Lock size={16} /> Start Locked {activeGate.code} ({activeGate.durationMinutes} min)
             </button>
           </div>
         </section>
@@ -966,22 +1023,22 @@ export function N5Gate({ notify, onNav }) {
         <section className="stack" aria-labelledby="n5g-exam-heading">
           <div className="n5g-timer-bar" role="status" aria-live="polite">
             <div className="n5g-timer-meta">
-              <strong id="n5g-exam-heading">Locked Gate 01 in progress</strong> · {answeredCount} /{' '}
-              {GATE_QUESTIONS.length} answered
+              <strong id="n5g-exam-heading">Locked {activeGate.code} in progress</strong> · {answeredCount} /{' '}
+              {gateQuestions.length} answered
             </div>
             <span className={`timer ${timerUrgent ? 'urgent' : ''}`}>
               <Clock size={16} /> {formatRemainingTime(remainingMs)}
             </span>
           </div>
 
-          {GATE_QUESTIONS.map((q, index) => {
+          {gateQuestions.map((q, index) => {
             const selected = record?.answers?.[q.id]
             const confidence = record?.confidence?.[q.id] || ''
             return (
               <article className="n5g-question-card" key={q.id}>
                 <div className="n5g-question-head">
                   <span className="pill neutral">
-                    Question {index + 1} of {GATE_QUESTIONS.length} · {q.marks} marks
+                    Question {index + 1} of {gateQuestions.length} · {q.marks} marks
                   </span>
                   <span className="compact muted">
                     {GATE_RUBRIC[q.rubricCategory]?.title || q.rubricCategory}
@@ -1036,15 +1093,15 @@ export function N5Gate({ notify, onNav }) {
             )
           })}
 
-          {confirmEarlySubmit && answeredCount < GATE_QUESTIONS.length && (
+          {confirmEarlySubmit && answeredCount < gateQuestions.length && (
             <div className="n5g-alert warn" role="alert">
               <AlertTriangle size={18} />
               <div>
                 <strong>
-                  {GATE_QUESTIONS.length - answeredCount} question(s) are still unanswered.
+                  {gateQuestions.length - answeredCount} question(s) are still unanswered.
                 </strong>{' '}
                 Unanswered items score 0 marks and trigger leak remediation. Click{' '}
-                <strong>Lock &amp; Submit Gate 01</strong> again to confirm locking now, or complete
+                <strong>Lock &amp; Submit {activeGate.code}</strong> again to confirm locking now, or complete
                 the remaining questions above.
               </div>
             </div>
@@ -1053,18 +1110,18 @@ export function N5Gate({ notify, onNav }) {
           <div className="n5g-panel">
             <div className="button-row" style={{ justifyContent: 'space-between' }}>
               <span className="compact muted">
-                {answeredCount === GATE_QUESTIONS.length
-                  ? 'All 12 questions answered. Ready to lock and score.'
-                  : `${answeredCount} of ${GATE_QUESTIONS.length} answered (minimum 6 required to submit early).`}
+                {answeredCount === gateQuestions.length
+                  ? `All ${gateQuestions.length} questions answered. Ready to lock and score.`
+                  : `${answeredCount} of ${gateQuestions.length} answered (minimum ${Math.ceil(gateQuestions.length / 2)} required to submit early).`}
               </span>
               <button
                 className="btn primary"
                 type="button"
-                disabled={answeredCount < Math.ceil(GATE_QUESTIONS.length / 2)}
+                disabled={answeredCount < Math.ceil(gateQuestions.length / 2)}
                 onClick={handleSubmitLockedGate}
               >
                 <Lock size={16} />
-                {confirmEarlySubmit ? 'Confirm Lock & Submit Gate 01' : 'Lock & Submit Gate 01'}
+                {confirmEarlySubmit ? `Confirm Lock & Submit ${activeGate.code}` : `Lock & Submit ${activeGate.code}`}
               </button>
             </div>
           </div>
@@ -1187,9 +1244,9 @@ export function N5Gate({ notify, onNav }) {
             open={showRationale}
             onToggle={(e) => setShowRationale(e.currentTarget.open)}
           >
-            <summary>Question-by-question rationale review (12 items)</summary>
+            <summary>Question-by-question rationale review ({gateQuestions.length} items)</summary>
             <div className="stack" style={{ marginTop: 10 }}>
-              {GATE_QUESTIONS.map((q, idx) => {
+              {gateQuestions.map((q, idx) => {
                 const chosen = record.answers?.[q.id]
                 const isCorrect = chosen === q.correctIndex
                 return (
@@ -1442,7 +1499,7 @@ export function N5Gate({ notify, onNav }) {
               <h2 id="n5g-reassess-heading">Confirm transfer on 3 fresh questions</h2>
               <p>
                 These 3 unseen checks target your weak areas. Answer all 3, verify your score, then
-                submit your final Gate 01 packet.
+                submit your final {activeGate.code} packet.
               </p>
             </div>
             {!record?.reassessment?.result && (
@@ -1568,7 +1625,7 @@ export function N5Gate({ notify, onNav }) {
 
               <div className="n5g-drill-card" aria-label="Final Submission Packet Review">
                 <div className="eyebrow">FINAL SUBMISSION PACKET REVIEW</div>
-                <h3>Ready to seal N5 Gate 01</h3>
+                <h3>Ready to seal N5 {activeGate.code}</h3>
                 <div className="n5g-packet-grid">
                   <div className="n5g-packet-item">
                     <small>Student Identity</small>
@@ -1577,7 +1634,7 @@ export function N5Gate({ notify, onNav }) {
                     </strong>
                   </div>
                   <div className="n5g-packet-item">
-                    <small>Gate 01 Score &amp; Readiness</small>
+                    <small>{activeGate.code} Score &amp; Readiness</small>
                     <strong>
                       {record.result.score}/{record.result.total} ({record.result.percent}%) ·{' '}
                       {record.result.readinessLabel}
@@ -1614,7 +1671,7 @@ export function N5Gate({ notify, onNav }) {
                     onClick={handleFinalizeSubmission}
                   >
                     <ShieldCheck size={17} />
-                    {finalBusy ? 'Generating SHA-256 Receipt...' : 'Submit N5 Gate 01'}
+                    {finalBusy ? 'Generating SHA-256 Receipt...' : `Submit N5 ${activeGate.code}`}
                   </button>
                 </div>
               </div>
@@ -1631,15 +1688,15 @@ export function N5Gate({ notify, onNav }) {
             <div>
               <strong>100% Gate Mastery — Targeted Recovery &amp; Reassessment Exempt</strong>
               <div className="compact">
-                You answered all 12 Gate 01 items correctly with zero skill leaks. Review your
-                packet below and submit to seal your receipt.
+                You answered all {activeGateQuestions.length} {activeGate.code} items correctly with
+                zero skill leaks. Review your packet below and submit to seal your receipt.
               </div>
             </div>
           </div>
 
           <div className="n5g-drill-card" aria-label="Final Submission Packet Review">
             <div className="eyebrow">FINAL SUBMISSION PACKET REVIEW</div>
-            <h2 id="n5g-final-review-heading">Ready to seal N5 Gate 01</h2>
+            <h2 id="n5g-final-review-heading">Ready to seal N5 {activeGate.code}</h2>
             <div className="n5g-packet-grid">
               <div className="n5g-packet-item">
                 <small>Student Identity</small>
@@ -1648,7 +1705,7 @@ export function N5Gate({ notify, onNav }) {
                 </strong>
               </div>
               <div className="n5g-packet-item">
-                <small>Gate 01 Score &amp; Readiness</small>
+                <small>{activeGate.code} Score &amp; Readiness</small>
                 <strong>
                   {record.result.score}/{record.result.total} ({record.result.percent}%) ·{' '}
                   {record.result.readinessLabel}
@@ -1703,7 +1760,7 @@ export function N5Gate({ notify, onNav }) {
                 onClick={handleFinalizeSubmission}
               >
                 <ShieldCheck size={17} />
-                {finalBusy ? 'Generating SHA-256 Receipt...' : 'Submit N5 Gate 01'}
+                {finalBusy ? 'Generating SHA-256 Receipt...' : `Submit N5 ${activeGate.code}`}
               </button>
             </div>
           </div>
@@ -1719,7 +1776,7 @@ export function N5Gate({ notify, onNav }) {
                 <Sparkles size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
                 STAGE 5 · CONFIRMED SUBMISSION RECEIPT
               </div>
-              <h2 id="n5g-submitted-heading">N5 Gate 01 Submitted &amp; Locked</h2>
+              <h2 id="n5g-submitted-heading">N5 {activeGate.code} Submitted &amp; Locked</h2>
               <p className="compact">
                 Reference <strong>{record.finalSubmission.referenceId}</strong> ·{' '}
                 {new Date(record.finalSubmission.submittedAt).toLocaleString()}
@@ -1738,7 +1795,7 @@ export function N5Gate({ notify, onNav }) {
               </strong>
             </div>
             <div className="n5g-packet-item">
-              <small>Gate 01 Score</small>
+              <small>{activeGate.code} Score</small>
               <strong>
                 {record.finalSubmission.gateScore}/{record.finalSubmission.gateTotal} (
                 {record.finalSubmission.gatePercent}%) · {record.finalSubmission.readinessLabel}
@@ -1801,8 +1858,8 @@ export function N5Gate({ notify, onNav }) {
                 <div style={{ flex: 1 }}>
                   <strong>Start a fresh practice cycle?</strong>
                   <div className="compact">
-                    Download your receipt first. Starting a fresh cycle clears this Gate 01 receipt
-                    for {session.studentCode} on this device.
+                    Download your receipt first. Starting a fresh cycle clears this{' '}
+                    {activeGate.code} receipt for {session.studentCode} on this device.
                   </div>
                   <div className="button-row" style={{ marginTop: 8 }}>
                     <button

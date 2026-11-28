@@ -362,7 +362,7 @@ export const PRACTICAL_PROOF_CHECKS = {
   },
 }
 
-REASSESSMENT_BANK.push(
+export const EXTRA_REASSESSMENT_BANK = [
   {
     id: 'n5g-re-09',
     prompt: 'A Notebook + Integration task asks you to link updated Excel figures into a Word briefing and capture OneNote notes. What prevents cross-app mismatches?',
@@ -388,8 +388,8 @@ REASSESSMENT_BANK.push(
     correctIndex: 0,
     leak: 'NOTEBOOK_WORKFLOW',
     rationale: 'Structured Notebook workflow prevents missing evidence across linked practical tasks.',
-  }
-)
+  },
+]
 
 export const GATE_02_QUESTIONS = [
   {

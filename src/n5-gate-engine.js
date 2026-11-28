@@ -1,5 +1,6 @@
 import repairs from './remediation-data.json' with { type: 'json' }
 import {
+  EXTRA_REASSESSMENT_BANK,
   GATE_DURATION_MINUTES,
   GATE_QUESTIONS,
   GATE_RUBRIC,
@@ -10,6 +11,8 @@ import {
   REASSESSMENT_BANK,
   getGateDefinition,
 } from './n5-gate-data.js'
+
+const ALL_REASSESSMENT_BANK = [...REASSESSMENT_BANK, ...EXTRA_REASSESSMENT_BANK]
 
 export const GATE_STORAGE_KEY = 'sankofa-n5-gate-v1'
 
@@ -854,7 +857,7 @@ export function selectReassessmentQuestions(recommendedLeaks = []) {
   const prioritized = []
   const remainder = []
 
-  for (const question of REASSESSMENT_BANK) {
+  for (const question of ALL_REASSESSMENT_BANK) {
     if (leaks.includes(question.leak)) {
       prioritized.push(question)
     } else {
@@ -935,7 +938,7 @@ export function submitReassessment(record, answers = {}, now = Date.now()) {
       ? existingIds
       : selectReassessmentQuestions(current.result?.recommendedLeaks || []).map((q) => q.id)
 
-  const bankById = new Map(REASSESSMENT_BANK.map((q) => [q.id, q]))
+  const bankById = new Map(ALL_REASSESSMENT_BANK.map((q) => [q.id, q]))
   const details = questionIds
     .map((id) => bankById.get(id))
     .filter(Boolean)

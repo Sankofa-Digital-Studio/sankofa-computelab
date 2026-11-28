@@ -732,7 +732,9 @@ export function LecturerConsole({ state, update, notify, leave }) {
                         {l.gate.submitted
                           ? `${l.gate.percent}% (${l.gate.readinessLabel}) · Overconfident: ${l.gate.overconfidentCount}`
                           : l.gate.readinessLabel}{' '}
-                        · Topics T1–T5: {l.topicOverallPercent}% · Office files: {l.officeReports.length} (
+                        · Gates: {l.gate.gatesCompletedCount ?? (l.gate.submitted ? 1 : 0)}/6 · Topics T1–T5:{' '}
+                        {l.topicOverallPercent}% · N6 Hub: {l.n6Hub?.percent ?? 0}% · Office files:{' '}
+                        {l.officeReports.length} (
                         {l.officeLeakCount} leak{l.officeLeakCount === 1 ? '' : 's'})
                       </p>
                       {l.gate.topLeaks.length > 0 && (

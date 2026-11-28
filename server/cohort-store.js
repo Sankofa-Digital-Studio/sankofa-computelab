@@ -16,6 +16,7 @@ function emptyCohortState() {
     updatedAt: new Date().toISOString(),
     students: {},
     gateSubmissions: {},
+    gateRecordsByGate: {},
     topicSnapshots: {},
     officeArtifacts: [],
     issues: [],
@@ -34,6 +35,8 @@ function normalizeCohortState(raw) {
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : base.updatedAt,
     students: raw.students && typeof raw.students === 'object' ? raw.students : {},
     gateSubmissions: raw.gateSubmissions && typeof raw.gateSubmissions === 'object' ? raw.gateSubmissions : {},
+    gateRecordsByGate:
+      raw.gateRecordsByGate && typeof raw.gateRecordsByGate === 'object' ? raw.gateRecordsByGate : {},
     topicSnapshots: raw.topicSnapshots && typeof raw.topicSnapshots === 'object' ? raw.topicSnapshots : {},
     officeArtifacts: Array.isArray(raw.officeArtifacts) ? raw.officeArtifacts : [],
     issues: Array.isArray(raw.issues) ? raw.issues : [],
@@ -238,6 +241,7 @@ export function createCohortRepository({
     const cleanCode = String(studentCode || 'local-learner').trim() || 'local-learner'
     return {
       studentCode: cleanCode,
+      gateRecordsByGate: state.gateRecordsByGate?.[cleanCode] || {},
       customPathway: state.customPathways?.[cleanCode] || null,
       gateDecision: state.gateDecisions?.[cleanCode] || null,
       alerts: (state.alerts || []).filter(
@@ -295,6 +299,7 @@ export function createCohortRepository({
       studentCode = 'local-learner',
       profile = null,
       gateRecord = null,
+      gateRecordsByGate = null,
       topicStates = null,
       localIssues = [],
     }) {
@@ -315,6 +320,14 @@ export function createCohortRepository({
         state.gateSubmissions[cleanCode] = {
           ...gateRecord,
           studentCode: cleanCode,
+          updatedAt: new Date().toISOString(),
+        }
+      }
+
+      if (gateRecordsByGate && typeof gateRecordsByGate === 'object') {
+        state.gateRecordsByGate[cleanCode] = {
+          ...(state.gateRecordsByGate[cleanCode] || {}),
+          ...gateRecordsByGate,
           updatedAt: new Date().toISOString(),
         }
       }

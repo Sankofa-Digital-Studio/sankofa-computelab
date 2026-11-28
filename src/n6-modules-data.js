@@ -1,14 +1,14 @@
 export const N6_MODULES_STORAGE_KEY = 'sankofa-n6-modules-v1'
 
 export const N6_FILTERS = [
-  { id: 'all', label: 'All N6 Modules (8)', match: () => true },
-  { id: 'mod2-3', label: 'Mod 2–3 · Formulas & Info Sys (2)', match: (m) => m.group === 'mod2-3' },
-  { id: 'mod4', label: 'Mod 4 · System Software Sim (2)', match: (m) => m.group === 'mod4' },
-  { id: 'mod5', label: 'Mod 5 · Viruses & Security (2)', match: (m) => m.group === 'mod5' },
-  { id: 'capstone', label: 'Integration & 200-Mark Prep (2)', match: (m) => m.group === 'capstone' },
+  { id: 'all', label: 'All N6 Modules', match: () => true },
+  { id: 'mod2-3', label: 'Mod 2–3 · Formulas & Info Sys', match: (m) => m.group === 'mod2-3' },
+  { id: 'mod4', label: 'Mod 4 · System Software Sim', match: (m) => m.group === 'mod4' },
+  { id: 'mod5', label: 'Mod 5 · Viruses & Security', match: (m) => m.group === 'mod5' },
+  { id: 'capstone', label: 'Integration & 200-Mark Prep', match: (m) => m.group === 'capstone' },
 ]
 
-export const N6_MODULES = [
+const RAW_N6_MODULES = [
   {
     id: 'n6-mod2-formulas',
     section: 'Mod 2',
@@ -622,3 +622,34 @@ export const N6_MODULES = [
     },
   },
 ]
+
+function normalizeN6Module(mod) {
+  return {
+    ...mod,
+    sectionCode: mod.sectionCode || mod.section,
+    releaseScope: mod.releaseScope || mod.wave || 'wave1',
+    category: mod.category || mod.group,
+    leakCode: mod.leakCode || mod.quickCheck?.[0]?.leak || 'THEORY_RECALL',
+    concept: mod.concept || {
+      summary: mod.summary,
+      keyPoints: [
+        `Focus area: ${mod.readinessTag}.`,
+        ...(mod.contrasts || []).map((c) => `${c.title}: ${c.right}`),
+      ],
+    },
+    cbtTip: mod.cbtTip || mod.examTrap || '',
+    triggerTable:
+      mod.triggerTable ||
+      (mod.contrasts || []).map((c) => ({
+        contrast: c.title,
+        rule: `${c.right} (Avoid: ${c.wrong})`,
+      })),
+    guidedPractice: mod.guidedPractice || {
+      title: `${mod.section} Guided Worked Scenario`,
+      scenario: mod.workedExample?.scenario || '',
+      steps: mod.workedExample?.steps || [],
+    },
+  }
+}
+
+export const N6_MODULES = RAW_N6_MODULES.map(normalizeN6Module)

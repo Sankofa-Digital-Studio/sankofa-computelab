@@ -6,6 +6,7 @@ import { TOPIC2_MODULES } from './topic2-data.js'
 import { TOPIC3_MODULES } from './topic3-data.js'
 import { TOPIC4_MODULES } from './topic4-data.js'
 import { TOPIC5_MODULES } from './topic5-data.js'
+import { N6_MODULES, N6_MODULES_STORAGE_KEY } from './n6-modules-data.js'
 import { marksPlan } from './learning-model.js'
 import { LEAK_TO_PATHWAY_MAP } from './lecturer-data.js'
 import { readOfficeIngestStore } from './office-ingest.js'
@@ -464,6 +465,7 @@ export function buildCohortDiagnostics({
   }
 
   for (const c of Object.keys(gate.recordsByStudent || {})) addExtraCode(c)
+  for (const c of Object.keys(gate.recordsByGate || {})) addExtraCode(c)
   for (const storeObj of Object.values(topicStores || {})) {
     for (const [owner, prog] of Object.entries(storeObj?.byOwner || {})) {
       if (prog?.modules && Object.keys(prog.modules).length > 0) addExtraCode(owner)
@@ -526,6 +528,15 @@ export function buildCohortDiagnostics({
       completedTopicMods += summary.completedModules
     }
     const topicOverallPercent = totalTopicMods ? Math.round((completedTopicMods / totalTopicMods) * 100) : 0
+    const n6Store = topicStores.n6Hub || topicStores[N6_MODULES_STORAGE_KEY] || { byOwner: {} }
+    const n6Prog = n6Store?.byOwner?.[entry.studentCode] || { modules: {} }
+    const n6Summary = computeTopicSummary(n6Prog, N6_MODULES)
+
+    const studentGatesMap = gate.recordsByGate?.[entry.studentCode] || {}
+    const completedGateIds = ['gate-01', 'gate-02', 'gate-03', 'gate-04', 'gate-05', 'gate-06'].filter((gid) => {
+      const gRec = gid === 'gate-01' ? studentGatesMap['gate-01'] || rec : studentGatesMap[gid]
+      return Boolean(gRec?.finalSubmission || gRec?.submittedAt)
+    })
 
     const studentOfficeReports = (office.reports || []).filter((r) => r.studentCode === entry.studentCode)
     const officeLeakCount = studentOfficeReports.reduce(
@@ -586,9 +597,12 @@ export function buildCohortDiagnostics({
         lowAnswerCoverage,
         integrityHold,
         reassessmentPassed: Boolean(rec?.reassessment?.result?.passed),
+        gatesCompletedCount: completedGateIds.length,
+        completedGateIds,
       },
       topics,
       topicOverallPercent,
+      n6Hub: n6Summary,
       officeReports: studentOfficeReports,
       officeLeakCount,
       openIssuesCount: openIssues.length,
@@ -683,6 +697,7 @@ export function loadAllLocalStoresSnapshot() {
       topic3: readTopicStore('sankofa-n5-topic3-v1'),
       topic4: readTopicStore('sankofa-n5-topic4-v1'),
       topic5: readTopicStore('sankofa-n5-topic5-v1'),
+      n6Hub: readTopicStore(N6_MODULES_STORAGE_KEY),
     },
     officeStore: readOfficeIngestStore(),
     lecturerStore: readLecturerStore(),
@@ -718,10 +733,26 @@ export function mergeCloudSnapshotIntoStores(localSnapshot, cloudSnapshot) {
     }
   }
 
+  const mergedRecordsByGate = { ...(base.gateStore?.recordsByGate || {}) }
+  for (const [code, cloudGateMap] of Object.entries(cloudSnapshot.gateRecordsByGate || {})) {
+    if (!cloudGateMap || typeof cloudGateMap !== 'object') continue
+    const nextMap = { ...(mergedRecordsByGate[code] || {}) }
+    for (const [gateId, rec] of Object.entries(cloudGateMap)) {
+      if (!gateId.startsWith('gate-') || !rec || typeof rec !== 'object') continue
+      const localRec = nextMap[gateId]
+      const localTime = Number(localRec?.finalSubmission?.submittedAt || localRec?.submittedAt || 0)
+      const cloudTime = Number(rec?.finalSubmission?.submittedAt || rec?.submittedAt || 0)
+      if (!localRec || cloudTime >= localTime) {
+        nextMap[gateId] = rec
+      }
+    }
+    mergedRecordsByGate[code] = nextMap
+  }
+
   const mergedTopicStores = { ...(base.topicStores || {}) }
   for (const [code, cloudTopicMap] of Object.entries(cloudSnapshot.topicSnapshots || {})) {
     if (!cloudTopicMap || typeof cloudTopicMap !== 'object') continue
-    for (const tKey of ['topic1', 'topic2', 'topic3', 'topic4', 'topic5']) {
+    for (const tKey of ['topic1', 'topic2', 'topic3', 'topic4', 'topic5', 'n6Hub']) {
       const ownerProg = cloudTopicMap[tKey]
       if (!ownerProg) continue
       const existingStore = mergedTopicStores[tKey] || { version: 1, byOwner: {} }
@@ -774,6 +805,7 @@ export function mergeCloudSnapshotIntoStores(localSnapshot, cloudSnapshot) {
       ...(base.gateStore || {}),
       customRoster: mergedCustomRoster,
       recordsByStudent: mergedRecordsByStudent,
+      recordsByGate: mergedRecordsByGate,
     },
     topicStores: mergedTopicStores,
     officeStore: {
@@ -830,7 +862,7 @@ export function formatCohortReportText(diagnostics) {
     lines.push(
       `• ${l.studentCode} (${l.name}) | Priority: ${l.priority.toUpperCase()} | Gate: ${
         l.gate.submitted ? `${l.gate.percent}% (${l.gate.readinessLabel})` : l.gate.readinessLabel
-      } | Topics T1–T5: ${l.topicOverallPercent}% | Office Leaks: ${l.officeLeakCount} | Decision: ${l.gateDecision.decision}`
+      } | Gates G1–G6: ${l.gate.gatesCompletedCount ?? (l.gate.submitted ? 1 : 0)}/6 | Topics T1–T5: ${l.topicOverallPercent}% | N6 Hub: ${l.n6Hub?.percent ?? 0}% | Office Leaks: ${l.officeLeakCount} | Decision: ${l.gateDecision.decision}`
     )
     if (l.gate.topLeaks.length) {
       lines.push(`  Top Leaks: ${l.gate.topLeaks.join(', ')}`)

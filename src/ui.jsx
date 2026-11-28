@@ -56,7 +56,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
   const gateDecision = lecturerStore.gateDecisions?.[studentCode] || null
   const toolActions = course === 'cpn5'
     ? [
-        [ShieldCheck,'mint','N5 Gate 01','Locked 50-minute gate, leak profile, recovery drills & submission.',()=>onNav('n5-gate')],
+        [ShieldCheck,'mint','N5 Gates 01–06','Sequential locked 50-min gates (Ribbon, File/Print, Word, Excel, Notebook & Timed Paper).',()=>onNav('n5-gate')],
         [Layers3,'blue','Topic 1 Hub','Sections 1–8 concepts, CBT traps, Quick Checks & practical evidence.',()=>onNav('topic-1')],
         [Network,'purple','Topic 2 Hub','Network types, architectures, Digital Era e-concepts & 150-mark mastery.',()=>onNav('topic-2')],
         [Database,'blue','Topic 3 Hub','Data vs Info, Computational Thinking, keys, queries & verification.',()=>onNav('topic-3')],
@@ -64,7 +64,10 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
         [LockKeyhole,'peach','Topic 5 Hub','Emerging tech, ICT impact, cybercrime methods, prevention & ICT ethics.',()=>onNav('topic-5')],
         ...actions
       ]
-    : actions
+    : [
+        [Layers3,'blue','N6 Modules 2–5 Hub','Formula Decision Ladder, Info Systems, System Software Command Sim (Mod 4) & Virus Security (Mod 5).',()=>onNav('n6-hub')],
+        ...actions
+      ]
   return <>
     <Header eyebrow="STUDENT WORKSPACE" title="Computer Practice workspace" description="Build practical computer skills for N5 and N6, then test them under exam conditions.">
       <Select label="Active course" value={course} onChange={setCourse} options={courses}/>
@@ -97,19 +100,29 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
       </div>
       <div className="hero-art" aria-hidden="true"><div className="orbit first"/><div className="orbit second"/><div className="art-grid"/><div className="art-book"><BookOpen size={82} strokeWidth={1.12}/></div><span className="art-chip chip-sheet"><Table2 size={26}/></span><span className="art-chip chip-quiz"><FileCheck2 size={25}/></span><span className="art-star star-one">✦</span><span className="art-star star-two">✧</span><span className="art-dot"/></div>
     </section>
-    {course==='cpn5'&&<section className="card n5g-callout" aria-label="N5 Gate 01 readiness workflow">
+    {course==='cpn5'&&<section className="card n5g-callout" aria-label="N5 Gates 01-06 readiness workflow">
       <div className="n5g-callout-copy">
-        <div className="eyebrow"><ShieldCheck size={14}/> N5 READINESS GATE 01</div>
-        <h3>Complete the full 6-stage N5 Gate 01 cycle</h3>
-        <p>Sign in with your cohort number, complete the 50-minute locked gate, review your rubric &amp; leak profile, finish targeted drills and submit your verification packet.</p>
+        <div className="eyebrow"><ShieldCheck size={14}/> N5 INTERVENTION SEQUENCE · GATES 01–06</div>
+        <h3>Complete N5 Gates 01–06 &amp; Topic Hubs 1–5</h3>
+        <p>Sign in once with your cohort number, complete locked 50-minute Gates 01–06 sequentially, inspect Word/Excel files, and submit sealed SHA-256 verification packets.</p>
       </div>
       <div className="button-row">
-        <a className="btn primary" href="#n5-gate" onClick={e=>{e.preventDefault();onNav('n5-gate')}}>Open N5 Gate 01 (Auth → Submission) <ArrowRight size={16}/></a>
+        <a className="btn primary" href="#n5-gate" onClick={e=>{e.preventDefault();onNav('n5-gate')}}>Open N5 Gates 01–06 <ArrowRight size={16}/></a>
         <a className="btn outline" href="#topic-1" onClick={e=>{e.preventDefault();onNav('topic-1')}}>Open Topic 1 Modules (Sections 1–8) <ArrowRight size={16}/></a>
         <a className="btn outline" href="#topic-2" onClick={e=>{e.preventDefault();onNav('topic-2')}}>Open Topic 2 Modules (Networks) <ArrowRight size={16}/></a>
         <a className="btn outline" href="#topic-3" onClick={e=>{e.preventDefault();onNav('topic-3')}}>Open Topic 3 (Data &amp; Thinking) <ArrowRight size={16}/></a>
         <a className="btn outline" href="#topic-4" onClick={e=>{e.preventDefault();onNav('topic-4')}}>Open Topic 4 (Internet) <ArrowRight size={16}/></a>
         <a className="btn outline" href="#topic-5" onClick={e=>{e.preventDefault();onNav('topic-5')}}>Open Topic 5 (Digital Citizenship) <ArrowRight size={16}/></a>
+      </div>
+    </section>}
+    {course==='cpn6'&&<section className="card n5g-callout" aria-label="N6 Modules 2-5 standalone workflow">
+      <div className="n5g-callout-copy">
+        <div className="eyebrow"><Layers3 size={14}/> N6 STANDALONE MODULE PACKS (MODS 2–5)</div>
+        <h3>Complete N6 System Software, Security &amp; Formula Mastery</h3>
+        <p>Work through Module 2 Formula Ladders, Module 3 Info Systems, Module 4 DOS/CLI Command Simulator, Module 5 Viruses &amp; Technical Wording Controls, and Word+Excel Handover checks.</p>
+      </div>
+      <div className="button-row">
+        <a className="btn primary" href="#n6-hub" onClick={e=>{e.preventDefault();onNav('n6-hub')}}>Open N6 Modules 2–5 Hub <ArrowRight size={16}/></a>
       </div>
     </section>}
     <div className="dashboard-body">

@@ -27,7 +27,7 @@ export function computeN6ModulesSummary(ownerProgress, modules = N6_MODULES) {
 
 export function formatN6ModulesSummaryText({ ownerLabel = 'local-learner', ownerProgress, modules = N6_MODULES } = {}) {
   return formatTopicSummaryText({
-    title: 'Sankofa ComputeLab · N6 Modules 2–5 Standalone Pack',
+    title: 'N6 Modules 2–5 Standalone Pack',
     ownerLabel,
     ownerProgress,
     modules,

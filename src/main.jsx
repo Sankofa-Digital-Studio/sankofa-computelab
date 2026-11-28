@@ -18,6 +18,7 @@ const Topic2 = lazy(() => import('./Topic2').then((m) => ({ default: m.Topic2 })
 const Topic3 = lazy(() => import('./Topic3').then((m) => ({ default: m.Topic3 })))
 const Topic4 = lazy(() => import('./Topic4').then((m) => ({ default: m.Topic4 })))
 const Topic5 = lazy(() => import('./Topic5').then((m) => ({ default: m.Topic5 })))
+const N6ModulesHub = lazy(() => import('./N6ModulesHub').then((m) => ({ default: m.N6ModulesHub })))
 
 const nav = [
   ['overview','Overview',LayoutDashboard],
@@ -25,12 +26,13 @@ const nav = [
   ['practice','Practice Hub',Target],
   ['challenges','Challenge Lab',FlaskConical],
   ['learning','Mastery Pathway',BookOpen],
-  ['n5-gate','N5 Gate 01',ShieldCheck],
+  ['n5-gate','N5 Gates 01–06',ShieldCheck],
   ['topic-1','Topic 1 Hub',Layers3],
   ['topic-2','Topic 2 Hub',Network],
   ['topic-3','Topic 3 Hub',Database],
   ['topic-4','Topic 4 Hub',Globe],
   ['topic-5','Topic 5 Hub',LockKeyhole],
+  ['n6-hub','N6 Modules 2–5',Layers3],
   ['progress','My Progress',ChartNoAxesColumnIncreasing],
   ['assignments','Assignments',ClipboardList],
   ['feedback','Feedback',MessageSquare],
@@ -90,6 +92,7 @@ function App(){
     'topic-3':<Topic3 notify={notify} onNav={go}/>,
     'topic-4':<Topic4 notify={notify} onNav={go}/>,
     'topic-5':<Topic5 notify={notify} onNav={go}/>,
+    'n6-hub':<N6ModulesHub notify={notify} onNav={go}/>,
     progress:<Progress {...shared} openPractice={openPractice} openChallenge={chooseChallenge}/>,
     assignments:<Assignments {...shared}/>,
     feedback:<Feedback {...shared}/>,
@@ -113,7 +116,7 @@ function App(){
       </header>
       <main id="main-content" tabIndex={-1}><Suspense fallback={<div className="card padded">Loading workspace…</div>}>{pages[page]}</Suspense></main>
     </div>
-    <nav className="bottom-nav" aria-label="Quick navigation">{nav.filter(row=>!['learning','n5-gate','topic-1','topic-2','topic-3','topic-4','topic-5'].includes(row[0])).slice(0,5).map(([id,label,Icon])=><a key={id} href={'#'+id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/><span>{{overview:'Overview',library:'Library',practice:'Practice',challenges:'Lab',progress:'Progress'}[id]}</span></a>)}<button onClick={()=>setMenu(true)} aria-label="More pages"><Menu size={19}/><span>More</span></button></nav>
+    <nav className="bottom-nav" aria-label="Quick navigation">{nav.filter(row=>!['learning','n5-gate','topic-1','topic-2','topic-3','topic-4','topic-5','n6-hub'].includes(row[0])).slice(0,5).map(([id,label,Icon])=><a key={id} href={'#'+id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/><span>{{overview:'Overview',library:'Library',practice:'Practice',challenges:'Lab',progress:'Progress'}[id]}</span></a>)}<button onClick={()=>setMenu(true)} aria-label="More pages"><Menu size={19}/><span>More</span></button></nav>
     {toast&&<div className="toast" role="status">{toast}</div>}
   </div>
 }
