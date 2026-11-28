@@ -11,7 +11,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (event.request.mode === 'navigate') {
-    if (!url.pathname.startsWith('/papers/')) event.respondWith(fetch(event.request).catch(() => caches.match('/index.html')));
+    if (!url.pathname.startsWith('/papers/') && !url.pathname.startsWith('/api/')) event.respondWith(fetch(event.request).catch(() => caches.match('/index.html')));
     return;
   }
   if (${JSON.stringify(files)}.includes(url.pathname)) event.respondWith(caches.open(CACHE).then(cache => cache.match(url.pathname)).then(cached => cached || fetch(event.request)));

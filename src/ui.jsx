@@ -1,9 +1,10 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { diagnosticAction } from './diagnostic-action.js'
 import { CapabilityDisclosure } from './CapabilityDisclosure.jsx'
 import { capabilities } from './capabilities.js'
 import { readGateStore } from './n5-gate-engine.js'
 import { readLecturerStore } from './lecturer-engine.js'
+import { syncStudentCloudWorkspace } from './phase3-client.js'
 import { Route, ArrowRight, ArrowUpRight, Bell, BookMarked, BookOpen, Bookmark, ChartNoAxesColumnIncreasing, ClipboardList, Database, FileText, Globe, GraduationCap, Layers3, LockKeyhole, Network, NotebookPen, ShieldCheck, Table2, Target, Timer, FileCheck2 } from 'lucide-react'
 
 export const appIcons = {Theory:BookOpen, OneNote:NotebookPen, Word:FileText, Excel:Table2, Integrated:Layers3}
@@ -33,8 +34,21 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
     [ClipboardList,'blue','Mock exams','Rehearse whole sections or create your own mock.',()=>onPractice('mocks')]
   ]
   const gateStore = readGateStore()
-  const lecturerStore = readLecturerStore()
+  const [lecturerStore, setLecturerStore] = useState(() => readLecturerStore())
   const studentCode = gateStore?.session?.studentCode || 'local-learner'
+
+  useEffect(() => {
+    let active = true
+    syncStudentCloudWorkspace({
+      studentCode,
+      profile: gateStore?.session || null,
+      gateRecord: gateStore?.recordsByStudent?.[studentCode] || null,
+    }).then((res) => {
+      if (active && res?.ok && res?.lecturerStore) setLecturerStore(res.lecturerStore)
+    })
+    return () => { active = false }
+  }, [studentCode])
+
   const activeAlerts = (lecturerStore.alerts || []).filter(
     a => (a.targetStudentCode === 'ALL' || a.targetStudentCode === studentCode) && !(a.dismissedBy || []).includes(studentCode)
   )

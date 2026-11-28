@@ -56,6 +56,7 @@ import {
 } from './n5-gate-engine.js'
 import { downloadFile, saveFiles } from './files.js'
 import { ingestOfficeFile, readOfficeIngestStore, recordOfficeInspection, writeOfficeIngestStore } from './office-ingest.js'
+import { syncStudentCloudWorkspace, uploadAndGradeOfficeArtifact } from './phase3-client.js'
 import { Header } from './ui.jsx'
 
 const STEPPER_ITEMS = [
@@ -417,6 +418,18 @@ export function N5Gate({ notify, onNav }) {
         })
         const nextOffice = recordOfficeInspection(readOfficeIngestStore(), officeReport)
         writeOfficeIngestStore(nextOffice)
+        const cloud = await uploadAndGradeOfficeArtifact({
+          fileName: file.name,
+          buffer,
+          contentType: file.type || 'application/octet-stream',
+          studentCode: session.studentCode,
+          course: 'cpn5',
+          contextTag: 'n5-gate-01-recovery',
+          receiptReferenceId: record?.finalSubmission?.referenceId || '',
+        })
+        if (cloud?.ok && cloud.artifact) {
+          officeReport = { ...officeReport, ...cloud.artifact, fileId }
+        }
       } catch {
         // Non-Office binary files still remain attached cleanly.
       }
@@ -523,6 +536,11 @@ export function N5Gate({ notify, onNav }) {
     try {
       const updatedRecord = await finalizeGateSubmission(session, record, Date.now())
       commitStore((prev) => updateActiveStudentRecord(prev, () => updatedRecord))
+      syncStudentCloudWorkspace({
+        studentCode: session.studentCode,
+        profile: session,
+        gateRecord: updatedRecord,
+      }).catch(() => {})
       notify?.('N5 Gate 01 submitted and sealed with a SHA-256 verification digest.')
     } catch (err) {
       notify?.(err?.message || 'Unable to finalize Gate 01 submission.')

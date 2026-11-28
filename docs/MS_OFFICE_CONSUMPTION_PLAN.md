@@ -29,10 +29,14 @@ Because `.docx` and `.xlsx` files are OpenXML ZIP packages, ComputeLab parses th
 3. **OneNote Evidence Ingestion**:
    - Exported OneNote `.mht`/`.pdf` or Microsoft Graph OneNote API (`notebooks -> sections -> pages`) verifies required hierarchy (`Notebook -> Section -> Page -> Subpage`) and tagged unresolved items automatically.
 
-## Phase 3: Server-Side Automated Rubric Grading & Cohort Persistence
+## Phase 3: Server-Side Automated Rubric Grading & Cohort Persistence (Implemented Now)
 
-1. **Supabase / Object Storage + Edge Function Grader**:
-   - Upload raw `.docx`/`.xlsx` artifacts to private cohort storage buckets with SHA-256 checksums matching Gate receipts (`N5G1-...`).
-   - Run deterministic Python (`openpyxl`, `python-docx`) or Node rubric evaluators against expected cell formulas, exact cell values under changed-fact inputs, Word style trees, and merged letter counts.
-2. **Lecturer Moderation & Return Loop**:
-   - Lecturer reviews auto-parsed rubric signals in the Console, records moderation notes/overrides, and pushes targeted leak feedback + custom pathways directly to the student's workspace.
+1. **Private Object Storage & Cohort Persistence (`api/index.js`, `server/cohort-store.js`, `supabase/migrations/20261128000001_phase3_schema.sql`)**:
+   - Uploads raw `.docx`/`.xlsx`/`.csv`/`.txt` artifacts via `POST /api/artifacts/upload` into **Private Vercel Blob (`sankofa-computelab-evidence`, `access: 'private'`)** keyed by `<studentCode>/<sha256_prefix>-<filename>` with SHA-256 verification and linked `N5G1-...` Gate receipt IDs.
+   - Serves raw files exclusively through `GET /api/artifacts/download` behind student ownership or Lecturer PIN verification.
+   - Persists cohort Gate submissions, Topic 1–5 snapshots, Office artifacts, Help issues, Custom Pathways, Alerts, and Moderation Audit logs across devices (Vercel Private Blob store active immediately, with Postgres SQL adapter + RLS migration schema ready whenever `DATABASE_URL` / Supabase Postgres is connected).
+2. **Deterministic Python & Node Rubric Evaluators (`api/py_grade.py`, `requirements.txt`, `server/office-rubric.js`)**:
+   - Runs Python (`openpyxl`, `python-docx`) serverless evaluation (with deterministic Node OOXML fallback) against Excel formulas, `$` absolute anchors, Print Setup, Word Heading style trees, tabs/tables, `MERGEFIELD`/`PAGE` fields, and **changed-fact dynamic formula perturbation checks**.
+   - Supports on-demand lecturer server re-grading (`POST /api/artifacts/regrade`) with selectable rubric modes (`excel-formulas-abs`, `excel-sort-filter`, `word-layout-styles`, `word-mail-merge`).
+3. **Lecturer Moderation & Cross-Device Return Loop (`src/phase3-client.js`, `src/LecturerConsole.jsx`, `src/college.jsx`, `src/ui.jsx`)**:
+   - Lecturers unlock `#admin`, pull live multi-device student uploads & tickets (`Sync Cloud Cohort`), moderate Gate releases/holds, and push Custom Remediation Pathways, Issue Replies, and Alerts straight back to each learner's `#overview`, `#feedback`, and `#n5-gate` workspace.

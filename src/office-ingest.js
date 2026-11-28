@@ -844,9 +844,21 @@ export function writeOfficeIngestStore(store, storage = globalThis.localStorage)
 export function recordOfficeInspection(store, report) {
   const base = isPlainObject(store) && Array.isArray(store.reports) ? store : createInitialOfficeIngestStore()
   if (!isPlainObject(report) || !report.fileName) return base
+  const filtered = base.reports.filter((item) => {
+    if (report.id && item.id === report.id) return false
+    if (
+      report.sha256 &&
+      item.sha256 === report.sha256 &&
+      item.studentCode === report.studentCode &&
+      item.contextTag === report.contextTag
+    ) {
+      return false
+    }
+    return true
+  })
   return {
     version: 1,
-    reports: [...base.reports, report].slice(-100),
+    reports: [...filtered, report].slice(-100),
   }
 }
 
@@ -854,9 +866,15 @@ export function formatOfficeInspectionText(report) {
   if (!report) return ''
   const lines = [
     `SANKOFA COMPUTELAB · MS OFFICE INSPECTION REPORT`,
-    `File: ${report.fileName} (${report.kind?.toUpperCase()})`,
+    `File: ${report.fileName} (${String(report.kind || 'file').toUpperCase()})`,
     `Learner: ${report.studentCode} · Course: ${String(report.course || '').toUpperCase()}`,
     `Summary: ${report.summary}`,
+    ...(report.sha256 ? [`SHA-256: ${report.sha256}`] : []),
+    ...(report.receiptReferenceId ? [`Linked Gate Receipt: ${report.receiptReferenceId}`] : []),
+    ...(Number.isFinite(report.rubricScore) && report.rubricMax
+      ? [`Server Rubric (${report.evaluatorEngine || 'node-ooxml'}): ${report.rubricScore}/${report.rubricMax} (${report.rubricPercent}%)`]
+      : []),
+    ...(report.blobPathname ? [`Private Storage Key: ${report.blobPathname}`] : []),
     '',
     'DETECTED SIGNALS:',
     ...(report.detectedSignals?.length ? report.detectedSignals.map((s) => `- ${s}`) : ['- None']),
@@ -869,6 +887,20 @@ export function formatOfficeInspectionText(report) {
       ? report.leakWarnings.map((w) => `! [${w.leak} · ${w.severity}] ${w.detail}`)
       : ['None — no structural Office leaks flagged']),
   ]
+  if (report.checks?.length) {
+    lines.push('', 'AUTOMATED RUBRIC CHECKS:')
+    for (const c of report.checks) {
+      lines.push(`- [${c.passed ? 'PASS' : 'MISS'} ${c.score}/${c.maxScore}] ${c.label}: ${c.detail}`)
+    }
+  }
+  if (report.changedFactChecks?.length) {
+    lines.push('', 'CHANGED-FACT DYNAMIC SIMULATION:')
+    for (const c of report.changedFactChecks) {
+      lines.push(
+        `- ${c.sheet}!${c.formulaCell} (${c.formula}) when ${c.perturbedInputCell}: ${c.originalInput} -> ${c.newInput} => ${c.baselineOutput} -> ${c.perturbedOutput}`
+      )
+    }
+  }
   if (report.formulas?.length) {
     lines.push('', 'EXTRACTED EXCEL FORMULAS:')
     for (const f of report.formulas.slice(0, 15)) {

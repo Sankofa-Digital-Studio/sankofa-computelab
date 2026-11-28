@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Bell,
@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageSquare,
   Plus,
+  RefreshCw,
   Route,
   ShieldAlert,
   ShieldCheck,
@@ -33,6 +34,7 @@ import {
   formatCohortReportText,
   loadAllLocalStoresSnapshot,
   lockLecturerConsole,
+  mergeCloudSnapshotIntoStores,
   readLecturerStore,
   recordGateDecision,
   removeLecturerAlert,
@@ -50,6 +52,15 @@ import {
   recordOfficeInspection,
   writeOfficeIngestStore,
 } from './office-ingest.js'
+import {
+  downloadPrivateArtifact,
+  fetchLecturerCloudSnapshot,
+  getSessionLecturerPin,
+  pushLecturerCloudAction,
+  regradeArtifactCloud,
+  setSessionLecturerPin,
+  uploadAndGradeOfficeArtifact,
+} from './phase3-client.js'
 
 const stamp = (value) =>
   value ? new Date(value).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : ''
@@ -111,20 +122,48 @@ export function LecturerConsole({ state, update, notify, leave }) {
   const [matBusy, setMatBusy] = useState(false)
   const [officeBusy, setOfficeBusy] = useState(false)
   const [officeCourse, setOfficeCourse] = useState('cpn5')
+  const [officeRubricId, setOfficeRubricId] = useState('auto')
   const [newPinInput, setNewPinInput] = useState('')
+  const [cloudSnapshot, setCloudSnapshot] = useState(null)
+  const [cloudSyncing, setCloudSyncing] = useState(false)
 
-  const snapshot = useMemo(() => loadAllLocalStoresSnapshot(), [lecturerStore, officeStore, state])
+  const snapshot = useMemo(
+    () => mergeCloudSnapshotIntoStores(loadAllLocalStoresSnapshot(), cloudSnapshot),
+    [lecturerStore, officeStore, state, cloudSnapshot]
+  )
   const diagnostics = useMemo(
     () =>
       buildCohortDiagnostics({
         gateStore: snapshot.gateStore,
         studyState: state,
         topicStores: snapshot.topicStores,
-        officeStore,
-        lecturerStore,
+        officeStore: snapshot.officeStore,
+        lecturerStore: snapshot.lecturerStore,
       }),
-    [snapshot, state, officeStore, lecturerStore]
+    [snapshot, state]
   )
+
+  async function pullCloudCohort(activePin = '') {
+    const pinToUse = activePin || getSessionLecturerPin()
+    if (!pinToUse) return null
+    setCloudSyncing(true)
+    try {
+      const res = await fetchLecturerCloudSnapshot(pinToUse)
+      if (res.ok && res.snapshot) {
+        setCloudSnapshot(res.snapshot)
+        return res.snapshot
+      }
+      return null
+    } finally {
+      setCloudSyncing(false)
+    }
+  }
+
+  useEffect(() => {
+    if (lecturerStore.unlocked && getSessionLecturerPin()) {
+      pullCloudCohort()
+    }
+  }, [lecturerStore.unlocked])
 
   const selectedLearner =
     diagnostics.learners.find((l) => l.studentCode === selectedCode) || diagnostics.learners[0] || null
@@ -138,29 +177,55 @@ export function LecturerConsole({ state, update, notify, leave }) {
     writeLecturerStore(nextStore)
   }
 
-  function handleUnlock(e) {
+  async function handleUnlock(e) {
     e.preventDefault()
-    const res = verifyLecturerPin(lecturerStore, pinInput, nameInput)
-    if (!res.ok) {
-      setAuthError(res.error)
-      return
+    const cleanPin = String(pinInput || '').trim()
+    const cloudCheck = await fetch('/api/lecturer/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: cleanPin }),
+    })
+      .then(async (r) => ({ ok: r.ok, data: await r.json().catch(() => ({})) }))
+      .catch(() => null)
+
+    let nextStore = null
+    if (cloudCheck?.ok && cloudCheck.data?.snapshot) {
+      setSessionLecturerPin(cleanPin)
+      setCloudSnapshot(cloudCheck.data.snapshot)
+      nextStore = {
+        ...lecturerStore,
+        unlocked: true,
+        lecturerName: String(nameInput || '').trim() || lecturerStore.lecturerName || 'Lead Lecturer',
+      }
+    } else {
+      const res = verifyLecturerPin(lecturerStore, cleanPin, nameInput)
+      if (!res.ok) {
+        setAuthError(cloudCheck?.data?.error || res.error)
+        return
+      }
+      setSessionLecturerPin(cleanPin)
+      nextStore = res.store
     }
+
     setAuthError('')
     setPinInput('')
-    commitLecturer(res.store)
-    notify?.(`Lecturer console unlocked (${res.store.lecturerName}).`)
+    commitLecturer(nextStore)
+    notify?.(`Lecturer console unlocked (${nextStore.lecturerName}).`)
   }
 
-  function handleQuickDemoUnlock() {
+  async function handleQuickDemoUnlock() {
     const res = verifyLecturerPin(lecturerStore, DEFAULT_LECTURER_PIN, nameInput || 'Lead Lecturer')
     if (res.ok) {
       setAuthError('')
+      setSessionLecturerPin(DEFAULT_LECTURER_PIN)
       commitLecturer(res.store)
+      await pullCloudCohort(DEFAULT_LECTURER_PIN)
       notify?.('Lecturer console unlocked for pilot demonstration.')
     }
   }
 
   function handleLock() {
+    setSessionLecturerPin('')
     commitLecturer(lockLecturerConsole(lecturerStore))
     notify?.('Lecturer console locked.')
   }
@@ -195,6 +260,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
       return
     }
     commitLecturer(res.store)
+    pushLecturerCloudAction({
+      action: 'assign_pathway',
+      payload: { studentCode: selectedLearner.studentCode, pathway: res.pathway },
+      actor: lecturerStore.lecturerName,
+    }).then((cloud) => {
+      if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+    })
     notify?.(`Custom pathway assigned to ${selectedLearner.studentCode}.`)
   }
 
@@ -211,6 +283,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
       return
     }
     commitLecturer(res.store)
+    pushLecturerCloudAction({
+      action: 'gate_decision',
+      payload: { studentCode: selectedLearner.studentCode, decision: gateDecision, note: moderationNote },
+      actor: lecturerStore.lecturerName,
+    }).then((cloud) => {
+      if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+    })
     notify?.(`Gate status updated for ${selectedLearner.studentCode}.`)
   }
 
@@ -229,6 +308,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
       return
     }
     commitLecturer(res.store)
+    pushLecturerCloudAction({
+      action: 'reply_issue',
+      payload: { issueId, body },
+      actor: lecturerStore.lecturerName,
+    }).then((cloud) => {
+      if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+    })
     setReplyDrafts((prev) => ({ ...prev, [issueId]: '' }))
     notify?.('Reply sent to student.')
   }
@@ -246,6 +332,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
       return
     }
     commitLecturer(res.store)
+    pushLecturerCloudAction({
+      action: 'send_alert',
+      payload: res.alert,
+      actor: lecturerStore.lecturerName,
+    }).then((cloud) => {
+      if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+    })
     setAlertTitle('')
     setAlertMessage('')
     notify?.(`Alert published to ${alertTarget === 'ALL' ? 'all learners' : alertTarget}.`)
@@ -275,7 +368,7 @@ export function LecturerConsole({ state, update, notify, leave }) {
       const buffer = await file.arrayBuffer()
       const fileId = `lec-office-${Date.now()}`
       await saveFile(fileId, file)
-      const report = await ingestOfficeFile({
+      let report = await ingestOfficeFile({
         fileName: file.name,
         buffer,
         byteSize: file.size,
@@ -284,10 +377,27 @@ export function LecturerConsole({ state, update, notify, leave }) {
         contextTag: 'lecturer-inspector',
         fileId,
       })
+      const cloud = await uploadAndGradeOfficeArtifact({
+        fileName: file.name,
+        buffer,
+        contentType: file.type || 'application/octet-stream',
+        studentCode: selectedLearner?.studentCode || 'LECTURER-AUDIT',
+        course: officeCourse,
+        contextTag: 'lecturer-inspector',
+        rubricId: officeRubricId,
+      })
+      if (cloud?.ok && cloud.artifact) {
+        report = { ...report, ...cloud.artifact, fileId }
+      }
       const next = recordOfficeInspection(officeStore, report)
       setOfficeStore(next)
       writeOfficeIngestStore(next)
-      notify?.(`Inspected ${file.name}: ${report.leakWarnings.length} leak warning(s).`)
+      await pullCloudCohort()
+      notify?.(
+        Number.isFinite(report.rubricScore)
+          ? `Server graded ${file.name}: ${report.rubricScore}/${report.rubricMax} (${report.rubricPercent}%).`
+          : `Inspected ${file.name}: ${report.leakWarnings.length} leak warning(s).`
+      )
     } catch {
       notify?.('Could not inspect the selected Office file.')
     } finally {
@@ -417,7 +527,9 @@ export function LecturerConsole({ state, update, notify, leave }) {
     )
   }
 
-  const filteredIssues = (lecturerStore.issues || []).filter((i) =>
+  const activeLecturerView = snapshot.lecturerStore || lecturerStore
+  const activeOfficeReports = snapshot.officeStore?.reports || officeStore.reports || []
+  const filteredIssues = (activeLecturerView.issues || []).filter((i) =>
     issueFilter === 'all' ? true : i.status === issueFilter
   )
   const activeScript =
@@ -434,6 +546,16 @@ export function LecturerConsole({ state, update, notify, leave }) {
         description="Monitor cohort readiness, handle learner issues, assign custom remediation pathways, inspect MS Office submissions, and follow structured lesson scripts."
       >
         <div className="button-row">
+          <button
+            className="btn outline"
+            disabled={cloudSyncing}
+            onClick={async () => {
+              const s = await pullCloudCohort()
+              notify?.(s ? `Synced cloud cohort (${s.storageMode}).` : 'Cloud sync unavailable; using local store.')
+            }}
+          >
+            <RefreshCw size={16} /> {cloudSyncing ? 'Syncing…' : 'Sync Cloud Cohort'}
+          </button>
           <button className="btn outline" onClick={handleLock}>
             <LogOut size={16} /> Lock Console
           </button>
@@ -476,7 +598,7 @@ export function LecturerConsole({ state, update, notify, leave }) {
           ['diagnostics', 'Diagnostics & Alerts'],
           ['pathways', 'Remediation & Pathways'],
           ['issues', `Issues & Comms (${diagnostics.totals.openIssues})`],
-          ['office', `MS Office Inspector (${officeStore.reports.length})`],
+          ['office', `MS Office Inspector (${activeOfficeReports.length})`],
           ['scripts', 'Lesson Scripts & SOP'],
           ['matrix', 'Compliance & Materials'],
         ].map(([id, label]) => (
@@ -751,6 +873,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
                         type="button"
                         onClick={() => {
                           commitLecturer(clearCustomPathway(lecturerStore, selectedLearner.studentCode))
+                          pushLecturerCloudAction({
+                            action: 'clear_pathway',
+                            payload: { studentCode: selectedLearner.studentCode },
+                            actor: lecturerStore.lecturerName,
+                          }).then((cloud) => {
+                            if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+                          })
                           setSelectedLeaks([])
                           setPathwayNote('')
                           notify?.(`Cleared custom pathway for ${selectedLearner.studentCode}.`)
@@ -805,12 +934,12 @@ export function LecturerConsole({ state, update, notify, leave }) {
           </div>
 
           <div className="card padded">
-            <h3>Lecturer Moderation &amp; Action Audit Log ({lecturerStore.auditLog.length})</h3>
-            {lecturerStore.auditLog.length === 0 ? (
+            <h3>Lecturer Moderation &amp; Action Audit Log ({activeLecturerView.auditLog.length})</h3>
+            {activeLecturerView.auditLog.length === 0 ? (
               <p className="compact">No moderation actions recorded yet.</p>
             ) : (
               <div className="stack" style={{ marginTop: 8 }}>
-                {lecturerStore.auditLog.slice(0, 15).map((entry) => (
+                {activeLecturerView.auditLog.slice(0, 15).map((entry) => (
                   <div className="history-row" key={entry.id}>
                     <span>
                       <strong>{entry.action}</strong> · {entry.studentCode} · {entry.detail}
@@ -877,10 +1006,10 @@ export function LecturerConsole({ state, update, notify, leave }) {
               Publish Alert
             </button>
 
-            {(lecturerStore.alerts || []).length > 0 && (
+            {(activeLecturerView.alerts || []).length > 0 && (
               <div className="stack" style={{ marginTop: 12 }}>
-                <h4>Active Published Alerts ({lecturerStore.alerts.length})</h4>
-                {lecturerStore.alerts.map((a) => (
+                <h4>Active Published Alerts ({activeLecturerView.alerts.length})</h4>
+                {activeLecturerView.alerts.map((a) => (
                   <div className="history-row" key={a.id}>
                     <span>
                       <strong>
@@ -893,6 +1022,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
                       className="btn outline"
                       onClick={() => {
                         commitLecturer(removeLecturerAlert(lecturerStore, a.id))
+                        pushLecturerCloudAction({
+                          action: 'remove_alert',
+                          payload: { alertId: a.id },
+                          actor: lecturerStore.lecturerName,
+                        }).then((cloud) => {
+                          if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+                        })
                         notify?.('Alert removed.')
                       }}
                     >
@@ -945,6 +1081,13 @@ export function LecturerConsole({ state, update, notify, leave }) {
                             className="btn outline"
                             onClick={() => {
                               commitLecturer(updateIssueStatus(lecturerStore, iss.id, 'resolved', 'Closed by lecturer'))
+                              pushLecturerCloudAction({
+                                action: 'update_issue_status',
+                                payload: { issueId: iss.id, status: 'resolved' },
+                                actor: lecturerStore.lecturerName,
+                              }).then((cloud) => {
+                                if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
+                              })
                               notify?.('Issue marked resolved.')
                             }}
                           >
@@ -1006,12 +1149,22 @@ export function LecturerConsole({ state, update, notify, leave }) {
           <div className="card padded">
             <h2>MS Office Work Consumption &amp; Rubric Inspector</h2>
             <p>
-              Inspect Excel formulas, absolute ($) locks, print scaling, Word Heading styles, tab stops, page breaks, and Mail Merge fields directly in the browser from `.xlsx`, `.docx`, `.csv`, and `.txt` files.
+              Inspect Excel formulas, absolute ($) locks, print scaling, Word Heading styles, tab stops, page breaks, and Mail Merge fields — plus archive raw files privately with SHA-256 checksums and server-side Python/Node rubric grading ({cloudSnapshot?.storageMode || 'local-device'}).
             </p>
             <div className="filters" style={{ marginTop: 10 }}>
               <Select label="Tag inspection course" value={officeCourse} onChange={setOfficeCourse} options={courses} />
               <label className="field">
-                <span>Inspect any local MS Office file (.xlsx, .docx, .csv, .txt)</span>
+                <span>Server rubric mode</span>
+                <select value={officeRubricId} onChange={(e) => setOfficeRubricId(e.target.value)}>
+                  <option value="auto">Auto-detect (.xlsx / .docx / .csv)</option>
+                  <option value="excel-formulas-abs">Excel Formulas &amp; $ Anchors</option>
+                  <option value="excel-sort-filter">Excel Sort, Filter &amp; Validation</option>
+                  <option value="word-layout-styles">Word Styles, Tabs &amp; Pagination</option>
+                  <option value="word-mail-merge">Word Mail Merge Template</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Inspect &amp; upload MS Office file (.xlsx, .docx, .csv, .txt)</span>
                 <input
                   type="file"
                   accept=".xlsx,.xlsm,.docx,.csv,.txt,.md,.html"
@@ -1022,35 +1175,87 @@ export function LecturerConsole({ state, update, notify, leave }) {
             </div>
           </div>
 
-          {officeStore.reports.length === 0 ? (
+          {activeOfficeReports.length === 0 ? (
             <Empty icon={FileSpreadsheet} title="No Office files consumed yet">
               <p>Upload a .docx or .xlsx file above or via Assignments / N5 Gate / Topic Hubs.</p>
             </Empty>
           ) : (
             <div className="stack">
-              {[...officeStore.reports].reverse().map((r) => (
-                <article className="card padded" key={r.id}>
+              {[...activeOfficeReports].reverse().map((r) => (
+                <article className="card padded" key={r.id || r.sha256}>
                   <div className="row-card">
                     <IconTile icon={FileSpreadsheet} color={r.leakWarnings?.length ? 'peach' : 'mint'} />
                     <div>
                       <small>
                         {r.studentCode} · {String(r.course || '').toUpperCase()} · {r.contextTag} ·{' '}
                         {stamp(r.analyzedAt)}
+                        {r.evaluatorEngine ? ` · ${r.evaluatorEngine}` : ''}
                       </small>
                       <h3>{r.fileName}</h3>
                       <p>{r.summary}</p>
+                      {(r.sha256 || r.receiptReferenceId || Number.isFinite(r.rubricScore)) && (
+                        <p className="compact muted">
+                          {Number.isFinite(r.rubricScore) && r.rubricMax
+                            ? `Server Rubric: ${r.rubricScore}/${r.rubricMax} (${r.rubricPercent}%) · `
+                            : ''}
+                          {r.sha256 ? `SHA-256: ${r.sha256.slice(0, 14)}…` : ''}
+                          {r.receiptReferenceId ? ` · Gate Receipt: ${r.receiptReferenceId}` : ''}
+                          {r.blobPathname ? ' · Private Blob Stored' : ''}
+                        </p>
+                      )}
                     </div>
                     <div className="button-row push-right">
-                      {r.fileId && (
+                      {r.blobPathname ? (
                         <button
                           className="btn outline"
                           onClick={() =>
-                            downloadFile({ id: r.fileId, file: r.fileName }).catch(() =>
-                              notify?.('Raw file unavailable on this device.')
-                            )
+                            downloadPrivateArtifact({
+                              blobPathname: r.blobPathname,
+                              fileName: r.fileName,
+                              studentCode: r.studentCode,
+                            }).catch((err) => notify?.(err.message))
                           }
                         >
-                          <Download size={16} /> File
+                          <Download size={16} /> Private File
+                        </button>
+                      ) : (
+                        r.fileId && (
+                          <button
+                            className="btn outline"
+                            onClick={() =>
+                              downloadFile({ id: r.fileId, file: r.fileName }).catch(() =>
+                                notify?.('Raw file unavailable on this device.')
+                              )
+                            }
+                          >
+                            <Download size={16} /> File
+                          </button>
+                        )
+                      )}
+                      {r.blobPathname && (
+                        <button
+                          className="btn outline"
+                          onClick={async () => {
+                            const res = await regradeArtifactCloud({
+                              blobPathname: r.blobPathname,
+                              fileName: r.fileName,
+                              studentCode: r.studentCode,
+                              course: r.course,
+                              contextTag: r.contextTag,
+                              rubricId: officeRubricId,
+                              receiptReferenceId: r.receiptReferenceId,
+                            })
+                            if (res.ok) {
+                              await pullCloudCohort()
+                              notify?.(
+                                `Re-graded ${r.fileName} (${res.artifact.evaluatorEngine}): ${res.artifact.rubricScore}/${res.artifact.rubricMax} (${res.artifact.rubricPercent}%).`
+                              )
+                            } else {
+                              notify?.(res.error)
+                            }
+                          }}
+                        >
+                          <RefreshCw size={16} /> Re-grade
                         </button>
                       )}
                       <button
@@ -1063,6 +1268,33 @@ export function LecturerConsole({ state, update, notify, leave }) {
                       </button>
                     </div>
                   </div>
+
+                  {r.checks?.length > 0 && (
+                    <div className="button-row" style={{ marginTop: 8 }}>
+                      {r.checks.map((c) => (
+                        <span
+                          key={c.id}
+                          className={c.passed ? 'n5g-band-pill exam-ready' : 'n5g-band-pill developing'}
+                        >
+                          {c.label}: {c.score}/{c.maxScore}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {r.changedFactChecks?.length > 0 && (
+                    <div className="n5g-alert info" style={{ marginTop: 8 }}>
+                      <div>
+                        <strong>Changed-Fact Recalculation Verification:</strong>{' '}
+                        {r.changedFactChecks
+                          .map(
+                            (cf) =>
+                              `${cf.sheet}!${cf.formulaCell} (${cf.formula}) responded ${cf.baselineOutput} -> ${cf.perturbedOutput} when ${cf.perturbedInputCell} changed ${cf.originalInput} -> ${cf.newInput}`
+                          )
+                          .join(' | ')}
+                      </div>
+                    </div>
+                  )}
 
                   {r.detectedSignals?.length > 0 && (
                     <p className="compact" style={{ marginTop: 8 }}>
@@ -1351,6 +1583,16 @@ export function LecturerConsole({ state, update, notify, leave }) {
                 return
               }
               commitLecturer(res.store)
+              if (res.store.pinOverride) {
+                setSessionLecturerPin(res.store.pinOverride)
+              } else {
+                setSessionLecturerPin(DEFAULT_LECTURER_PIN)
+              }
+              pushLecturerCloudAction({
+                action: 'update_pin',
+                payload: { newPin: newPinInput.trim(), lecturerName: lecturerStore.lecturerName },
+                actor: lecturerStore.lecturerName,
+              }).catch(() => {})
               setNewPinInput('')
               notify?.(
                 res.store.pinOverride

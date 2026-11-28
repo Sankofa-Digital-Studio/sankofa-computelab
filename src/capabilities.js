@@ -1,8 +1,8 @@
 export const capabilities = [
-  { title: 'Course coverage', detail: 'Practise selected N5 and N6 skills. Your lecturer can confirm which syllabus outcomes you still need to cover.', route: 'learning' },
-  { title: 'Marking', detail: 'Timed quizzes score your answers automatically. Practical challenges use a self-marking rubric.', route: 'practice' },
-  { title: 'Practical evidence', detail: 'Attachments and submission receipts stay in this browser profile. Share required evidence with your lecturer separately.', route: 'assignments' },
-  { title: 'Progress', detail: 'This browser saves your practice history. Moving to another device starts a separate record.', route: 'progress' },
-  { title: 'Lecturer review', detail: 'Feedback and replies use this device. Contact your lecturer directly for a review.', route: 'feedback' },
-  { title: 'Notifications', detail: 'You can test notifications on this device. Live college broadcasts require a connected service.', route: 'notices' }
+  { title: 'Course coverage', detail: 'Practise selected N5 and N6 skills across Topics 1–5 and Gate 01. Your lecturer can confirm remaining syllabus outcomes.', route: 'learning' },
+  { title: 'Marking', detail: 'Timed quizzes score answers automatically; MS Office workbooks & Word files are checked client-side and server-graded via OOXML/Python rubrics.', route: 'practice' },
+  { title: 'Practical evidence', detail: 'Attachments keep local IndexedDB copies plus SHA-256 checksums archived in Private Cloud Object Storage when online.', route: 'assignments' },
+  { title: 'Progress', detail: 'Practice history saves on this browser immediately and syncs Gate, Topic, and Office records to the cloud cohort workspace.', route: 'progress' },
+  { title: 'Lecturer review', detail: 'Help tickets, replies, alerts, and custom pathways save locally and sync across devices via the Lecturer Console.', route: 'feedback' },
+  { title: 'Notifications', detail: 'Lecturer broadcast alerts sync across sessions; live device push notifications require browser permission.', route: 'notices' }
 ]

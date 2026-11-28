@@ -689,6 +689,114 @@ export function loadAllLocalStoresSnapshot() {
   }
 }
 
+export function mergeCloudSnapshotIntoStores(localSnapshot, cloudSnapshot) {
+  const base = localSnapshot || loadAllLocalStoresSnapshot()
+  if (!cloudSnapshot || typeof cloudSnapshot !== 'object') return base
+
+  const mergedCustomRoster = [...(base.gateStore?.customRoster || [])]
+  const knownRosterCodes = new Set([...N5_ROSTER, ...mergedCustomRoster].map((r) => r.studentCode))
+  for (const [code, stu] of Object.entries(cloudSnapshot.students || {})) {
+    if (!knownRosterCodes.has(code) && stu?.firstName) {
+      mergedCustomRoster.push({
+        studentCode: code,
+        allocatedNumber: stu.allocatedNumber || code,
+        firstName: stu.firstName,
+        lastName: stu.lastName || '',
+        initialCode: code,
+      })
+      knownRosterCodes.add(code)
+    }
+  }
+
+  const mergedRecordsByStudent = { ...(base.gateStore?.recordsByStudent || {}) }
+  for (const [code, rec] of Object.entries(cloudSnapshot.gateSubmissions || {})) {
+    const localRec = mergedRecordsByStudent[code]
+    const localTime = Number(localRec?.finalSubmission?.submittedAt || localRec?.submittedAt || 0)
+    const cloudTime = Number(rec?.finalSubmission?.submittedAt || rec?.submittedAt || 0)
+    if (!localRec || cloudTime >= localTime) {
+      mergedRecordsByStudent[code] = rec
+    }
+  }
+
+  const mergedTopicStores = { ...(base.topicStores || {}) }
+  for (const [code, cloudTopicMap] of Object.entries(cloudSnapshot.topicSnapshots || {})) {
+    if (!cloudTopicMap || typeof cloudTopicMap !== 'object') continue
+    for (const tKey of ['topic1', 'topic2', 'topic3', 'topic4', 'topic5']) {
+      const ownerProg = cloudTopicMap[tKey]
+      if (!ownerProg) continue
+      const existingStore = mergedTopicStores[tKey] || { version: 1, byOwner: {} }
+      mergedTopicStores[tKey] = {
+        ...existingStore,
+        byOwner: {
+          ...(existingStore.byOwner || {}),
+          [code]: {
+            ...(existingStore.byOwner?.[code] || {}),
+            ...ownerProg,
+            modules: {
+              ...(existingStore.byOwner?.[code]?.modules || {}),
+              ...(ownerProg.modules || {}),
+            },
+          },
+        },
+      }
+    }
+  }
+
+  const reportByKey = new Map()
+  for (const r of [...(base.officeStore?.reports || []), ...(cloudSnapshot.officeArtifacts || [])]) {
+    if (!r?.fileName) continue
+    const key = r.sha256 ? `${r.studentCode}:${r.sha256}:${r.contextTag || ''}` : r.id
+    const prev = reportByKey.get(key)
+    reportByKey.set(key, prev?.blobPathname && !r.blobPathname ? prev : r)
+  }
+
+  const mergedIssuesById = new Map()
+  for (const iss of [...(base.lecturerStore?.issues || []), ...(cloudSnapshot.issues || [])]) {
+    if (!iss?.id) continue
+    const prev = mergedIssuesById.get(iss.id)
+    if (!prev || (iss.updatedAt || '') >= (prev.updatedAt || '')) {
+      mergedIssuesById.set(iss.id, iss)
+    }
+  }
+
+  const mergedAlertsById = new Map()
+  for (const a of [...(base.lecturerStore?.alerts || []), ...(cloudSnapshot.alerts || [])]) {
+    if (a?.id) mergedAlertsById.set(a.id, a)
+  }
+
+  const mergedAuditById = new Map()
+  for (const entry of [...(cloudSnapshot.auditLog || []), ...(base.lecturerStore?.auditLog || [])]) {
+    if (entry?.id) mergedAuditById.set(entry.id, entry)
+  }
+
+  return {
+    gateStore: {
+      ...(base.gateStore || {}),
+      customRoster: mergedCustomRoster,
+      recordsByStudent: mergedRecordsByStudent,
+    },
+    topicStores: mergedTopicStores,
+    officeStore: {
+      version: 1,
+      reports: [...reportByKey.values()].slice(-200),
+    },
+    lecturerStore: {
+      ...(base.lecturerStore || createInitialLecturerStore()),
+      issues: [...mergedIssuesById.values()],
+      customPathways: {
+        ...(base.lecturerStore?.customPathways || {}),
+        ...(cloudSnapshot.customPathways || {}),
+      },
+      gateDecisions: {
+        ...(base.lecturerStore?.gateDecisions || {}),
+        ...(cloudSnapshot.gateDecisions || {}),
+      },
+      alerts: [...mergedAlertsById.values()],
+      auditLog: [...mergedAuditById.values()].slice(0, 150),
+    },
+  }
+}
+
 export function formatCohortReportText(diagnostics) {
   if (!diagnostics) return ''
   const t = diagnostics.totals

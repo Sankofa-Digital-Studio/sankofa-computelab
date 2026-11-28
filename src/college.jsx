@@ -1,5 +1,5 @@
 import { challenges, challengeSources } from './challenge-data'
-import React, { Suspense, lazy, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Bell,
@@ -36,6 +36,12 @@ import {
   togglePathwayStep,
   writeLecturerStore,
 } from './lecturer-engine.js'
+import {
+  downloadPrivateArtifact,
+  pushStudentCloudAction,
+  syncStudentCloudWorkspace,
+  uploadAndGradeOfficeArtifact,
+} from './phase3-client.js'
 const LecturerConsole = lazy(() =>
   import('./LecturerConsole.jsx').then((m) => ({ default: m.LecturerConsole }))
 )
@@ -307,10 +313,12 @@ export function Library({ state, update, course, setCourse, notify }) {
 
 export function Assignments({ course, state, update, notify }) {
   const [busy, setBusy] = useState(false)
+  const [rubricId, setRubricId] = useState('auto')
   const [officeStore, setOfficeStore] = useState(() => readOfficeIngestStore())
   const download = useFiles(update, notify)
   const gateStore = useMemo(() => readGateStore(), [])
   const studentCode = gateStore?.session?.studentCode || 'local-learner'
+  const receiptReferenceId = gateStore?.recordsByStudent?.[studentCode]?.finalSubmission?.referenceId || ''
 
   async function processOfficeUpload(file, id, contextTag) {
     const buffer = await file.arrayBuffer()
@@ -323,9 +331,27 @@ export function Assignments({ course, state, update, notify }) {
       contextTag,
       fileId: id,
     })
-    const next = recordOfficeInspection(officeStore, report)
+    let next = recordOfficeInspection(readOfficeIngestStore(), report)
     setOfficeStore(next)
     writeOfficeIngestStore(next)
+
+    const cloud = await uploadAndGradeOfficeArtifact({
+      fileName: file.name,
+      buffer,
+      contentType: file.type || 'application/octet-stream',
+      studentCode,
+      course,
+      contextTag,
+      rubricId,
+      receiptReferenceId,
+    })
+    if (cloud?.ok && cloud.artifact) {
+      const merged = { ...report, ...cloud.artifact, fileId: id }
+      next = recordOfficeInspection(readOfficeIngestStore(), merged)
+      setOfficeStore(next)
+      writeOfficeIngestStore(next)
+      return merged
+    }
     return report
   }
 
@@ -418,15 +444,27 @@ export function Assignments({ course, state, update, notify }) {
               </p>
             </div>
           </div>
-          <label className="field" style={{ marginTop: 10 }}>
-            <span>Inspect Office file (.xlsx, .docx, .csv, .txt)</span>
-            <input
-              type="file"
-              accept=".xlsx,.xlsm,.docx,.csv,.txt,.md,.html"
-              disabled={busy}
-              onChange={inspectOnly}
-            />
-          </label>
+          <div className="filters" style={{ marginTop: 10 }}>
+            <label className="field">
+              <span>Server Rubric Evaluator Mode</span>
+              <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
+                <option value="auto">Auto-detect (.xlsx / .docx / .csv)</option>
+                <option value="excel-formulas-abs">Excel Formulas &amp; $ Anchors</option>
+                <option value="excel-sort-filter">Excel Sort, Filter &amp; Validation</option>
+                <option value="word-layout-styles">Word Styles, Tabs &amp; Pagination</option>
+                <option value="word-mail-merge">Word Mail Merge Template</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Inspect &amp; archive Office file (.xlsx, .docx, .csv, .txt)</span>
+              <input
+                type="file"
+                accept=".xlsx,.xlsm,.docx,.csv,.txt,.md,.html"
+                disabled={busy}
+                onChange={inspectOnly}
+              />
+            </label>
+          </div>
         </article>
 
         {assignments
@@ -476,24 +514,75 @@ export function Assignments({ course, state, update, notify }) {
             <h2>Recent MS Office Inspections ({courseReports.length})</h2>
             <div className="stack" style={{ marginTop: 10 }}>
               {courseReports.map((r) => (
-                <article className="card padded" key={r.id}>
+                <article className="card padded" key={r.id || r.sha256}>
                   <div className="row-card">
                     <div>
                       <small>
-                        {r.kind.toUpperCase()} · {stamp(r.analyzedAt)}
+                        {String(r.kind || r.fileType || 'office').toUpperCase()} · {stamp(r.analyzedAt)}
+                        {r.evaluatorEngine ? ` · ${r.evaluatorEngine}` : ''}
                       </small>
                       <h3>{r.fileName}</h3>
                       <p className="compact">{r.summary}</p>
+                      {(r.sha256 || r.receiptReferenceId || Number.isFinite(r.rubricScore)) && (
+                        <p className="compact muted">
+                          {Number.isFinite(r.rubricScore) && r.rubricMax
+                            ? `Server Rubric: ${r.rubricScore}/${r.rubricMax} (${r.rubricPercent}%) · `
+                            : ''}
+                          {r.sha256 ? `SHA-256: ${r.sha256.slice(0, 12)}…` : ''}
+                          {r.receiptReferenceId ? ` · Receipt: ${r.receiptReferenceId}` : ''}
+                        </p>
+                      )}
                     </div>
-                    <button
-                      className="btn outline push-right"
-                      onClick={() =>
-                        triggerTextDownload(`${r.fileName}-Inspection.txt`, formatOfficeInspectionText(r))
-                      }
-                    >
-                      <FileText size={15} /> Report
-                    </button>
+                    <div className="button-row push-right">
+                      {r.blobPathname && (
+                        <button
+                          className="btn outline"
+                          onClick={() =>
+                            downloadPrivateArtifact({
+                              blobPathname: r.blobPathname,
+                              fileName: r.fileName,
+                              studentCode: r.studentCode,
+                            }).catch((err) => notify?.(err.message))
+                          }
+                        >
+                          <Download size={15} /> Private Copy
+                        </button>
+                      )}
+                      <button
+                        className="btn outline"
+                        onClick={() =>
+                          triggerTextDownload(`${r.fileName}-Inspection.txt`, formatOfficeInspectionText(r))
+                        }
+                      >
+                        <FileText size={15} /> Report
+                      </button>
+                    </div>
                   </div>
+                  {r.checks?.length > 0 && (
+                    <div className="button-row" style={{ marginTop: 8 }}>
+                      {r.checks.map((c) => (
+                        <span
+                          key={c.id}
+                          className={c.passed ? 'n5g-band-pill exam-ready' : 'n5g-band-pill developing'}
+                        >
+                          {c.label}: {c.score}/{c.maxScore}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {r.changedFactChecks?.length > 0 && (
+                    <div className="n5g-alert info" style={{ marginTop: 8 }}>
+                      <div>
+                        <strong>Changed-Fact Recalculation:</strong>{' '}
+                        {r.changedFactChecks
+                          .map(
+                            (cf) =>
+                              `${cf.sheet}!${cf.formulaCell} (${cf.formula}) responded ${cf.baselineOutput} -> ${cf.perturbedOutput} when ${cf.perturbedInputCell} changed ${cf.originalInput} -> ${cf.newInput}`
+                          )
+                          .join(' | ')}
+                      </div>
+                    </div>
+                  )}
                   {r.detectedSignals?.length > 0 && (
                     <p className="compact" style={{ marginTop: 6 }}>
                       <strong>Detected:</strong> {r.detectedSignals.join(' · ')}
@@ -565,6 +654,19 @@ export function Feedback({ state, update, course, admin = false, notify }) {
     writeLecturerStore(next)
   }
 
+  useEffect(() => {
+    let active = true
+    syncStudentCloudWorkspace({
+      studentCode,
+      profile: gateStore?.session || null,
+      gateRecord: gateStore?.recordsByStudent?.[studentCode] || null,
+      localIssues: (lecturerStore.issues || []).filter((i) => i.studentCode === studentCode),
+    }).then((res) => {
+      if (active && res?.ok && res?.lecturerStore) setLecturerStore(res.lecturerStore)
+    })
+    return () => { active = false }
+  }, [studentCode])
+
   function submitTicket(e) {
     e.preventDefault()
     const res = createIssueTicket(lecturerStore, {
@@ -582,9 +684,10 @@ export function Feedback({ state, update, course, admin = false, notify }) {
       return
     }
     commitLecturer(res.store)
+    pushStudentCloudAction('create_issue', res.ticket)
     setSubject('')
     setDetails('')
-    notify('Help request sent to the Lecturer Console on this device.')
+    notify('Help request saved and queued for Lecturer Console sync.')
   }
 
   function sendStudentReply(e, issueId) {
@@ -599,6 +702,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
     })
     if (res.ok) {
       commitLecturer(res.store)
+      pushStudentCloudAction('student_reply', { studentCode, issueId, authorName: studentName, body })
       setFollowUpDrafts((p) => ({ ...p, [issueId]: '' }))
       notify('Follow-up saved.')
     }
@@ -663,7 +767,10 @@ export function Feedback({ state, update, course, admin = false, notify }) {
                     </div>
                     <button
                       className="btn outline"
-                      onClick={() => commitLecturer(dismissAlertForStudent(lecturerStore, a.id, studentCode))}
+                      onClick={() => {
+                        commitLecturer(dismissAlertForStudent(lecturerStore, a.id, studentCode))
+                        pushStudentCloudAction('dismiss_alert', { studentCode, alertId: a.id })
+                      }}
                     >
                       Dismiss
                     </button>
@@ -695,7 +802,14 @@ export function Feedback({ state, update, course, admin = false, notify }) {
                       <input
                         type="checkbox"
                         checked={Boolean(step.completed)}
-                        onChange={() => commitLecturer(togglePathwayStep(lecturerStore, studentCode, step.id))}
+                        onChange={() => {
+                          commitLecturer(togglePathwayStep(lecturerStore, studentCode, step.id))
+                          pushStudentCloudAction('toggle_pathway_step', {
+                            studentCode,
+                            stepId: step.id,
+                            completed: !step.completed,
+                          })
+                        }}
                       />
                       <div>
                         <strong>{step.title}</strong> ({step.routeLabel})

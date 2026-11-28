@@ -29,6 +29,7 @@ import {
 import { readGateStore } from './n5-gate-engine.js'
 import { downloadFile, saveFiles } from './files.js'
 import { ingestOfficeFile, readOfficeIngestStore, recordOfficeInspection, writeOfficeIngestStore } from './office-ingest.js'
+import { syncStudentCloudWorkspace, uploadAndGradeOfficeArtifact } from './phase3-client.js'
 import { Header } from './ui.jsx'
 
 function triggerTextDownload(filename, text) {
@@ -207,6 +208,15 @@ export function TopicHub({
       }
       storeRef.current = nextStore
       writeTopicStore(storageKey, nextStore)
+      const topicMatch = /topic([1-5])/.exec(storageKey)
+      if (topicMatch) {
+        syncStudentCloudWorkspace({
+          studentCode: ownerKey,
+          topicStates: {
+            [`topic${topicMatch[1]}`]: nextStore.byOwner?.[ownerKey],
+          },
+        }).catch(() => {})
+      }
       return nextStore
     })
   }
@@ -326,6 +336,18 @@ export function TopicHub({
         })
         const nextOffice = recordOfficeInspection(readOfficeIngestStore(), officeReport)
         writeOfficeIngestStore(nextOffice)
+        const cloud = await uploadAndGradeOfficeArtifact({
+          fileName: file.name,
+          buffer,
+          contentType: file.type || 'application/octet-stream',
+          studentCode: ownerKey,
+          course: 'cpn5',
+          contextTag: `${fileIdPrefix}-${activeModule.id}`,
+          receiptReferenceId: gateStore?.recordsByStudent?.[ownerKey]?.finalSubmission?.referenceId || '',
+        })
+        if (cloud?.ok && cloud.artifact) {
+          officeReport = { ...officeReport, ...cloud.artifact, fileId }
+        }
       } catch {
         // Non-Office or unsupported binary file still remains attached cleanly.
       }
