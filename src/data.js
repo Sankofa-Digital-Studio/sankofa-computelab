@@ -30,7 +30,7 @@ export const flashcards = [
   ['Excel','Which function counts cells meeting a rule?','COUNTIF. For example, =COUNTIF(B2:B6,">=20").'],
   ['Excel','How can you test a lookup?','Try a known code, compare its result with the source table, and test how a missing code is handled.'],
   ['Integrated','Which files should you check before submission?','Open each editable file and each requested printout or export. Check filenames, layout and evidence.']
-].map(([app, front, back], i) => ({id:'F'+i,app,front,back}))
+].map(([app, front, back], i) => ({id:'F'+i,course:'cpn6',app,front,back}))
 export const quiz = [
   {app:'Theory',title:'Verification',prompt:'Which action verifies captured attendance?',options:['Check that attendance is under 60','Compare the entries to the original register','Round all values to the nearest five'],answer:1,check:'Verification checks a copied value against its source.'},
   {app:'Word',title:'Page orientation',prompt:'What lets page two use a different orientation?',options:['A section break','A tab stop','A table caption'],answer:0,check:'Orientation is set per section.'},
@@ -38,11 +38,11 @@ export const quiz = [
   {app:'OneNote',title:'Notebook structure',prompt:'Which structure is correct?',options:['Page → section → notebook','Notebook → section → page','Section → notebook → page'],answer:1,check:'Notebooks hold sections, which hold pages.'},
   {app:'Excel',title:'Criteria functions',prompt:'Which function counts entries that are greater than or equal to 20?',options:['SUM','COUNTIF','LARGE'],answer:1,check:'COUNTIF counts cells that meet the criterion.'},
   {app:'Integrated',title:'Exam evidence',prompt:'Which submission best demonstrates editable workbook skills?',options:['Only a photo of the screen','A PDF with no working file','The editable workbook and requested output evidence'],answer:2,check:'The editable file lets the marker inspect formulas and structure.'}
-].map((row,i)=>({...row,id:'QZ'+i,marks:1}))
+].map((row,i)=>({...row,id:'QZ'+i,course:'cpn6',marks:1}))
 export const mockTemplates = [
   {id:'mock-n5-bridge',course:'cpn5',title:'N5 independent skills rehearsal',minutes:35,ids:['CPN5-4','CPN5-7','CPN5-10','CPN5-12']},
-  {id:'mock-warmup',title:'N6 practical warm-up',minutes:45,ids:['T05','N02','W01','E02']},
-  {id:'mock-integrated',title:'Integrated examination simulation',minutes:75,ids:['I02']}
+  {id:'mock-warmup',course:'cpn6',title:'N6 practical warm-up',minutes:45,ids:['T05','N02','W01','E02']},
+  {id:'mock-integrated',course:'cpn6',title:'Integrated examination simulation',minutes:75,ids:['I02']}
 ]
 export const assignments = [
   {id:'as-cpn5',course:'cpn5',title:'Careers clinic practical evidence',description:'Use the Challenge Lab rehearsal. Attach your editable workbook, briefing or evidence pack for local review.'},

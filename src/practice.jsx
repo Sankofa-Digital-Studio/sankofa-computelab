@@ -42,7 +42,7 @@ function Flashcards({state,update,course}) {
   const [app,setApp]=useState('')
   const [index,setIndex]=useState(0)
   const [flip,setFlip]=useState(false)
-  const courseDeck=[...flashcards,...levelFlashcards].filter(row=>(row.course||'cpn6')===course)
+  const courseDeck=[...flashcards,...levelFlashcards].filter(row=>row.course===course)
   const deck=courseDeck.filter(row=>!app||row.app===app)
   const card=deck[index]
   const known=deck.filter(row=>state.mastered.includes(row.id)).length
@@ -97,7 +97,7 @@ function MockBuilder({state,update,start,bank,course}) {
       <div className="score-fields"><label className="field"><span>Mock name</span><input required value={title} onChange={e=>setTitle(e.target.value)}/></label><label className="field"><span>Minutes</span><input type="number" required min="1" max="240" value={minutes} onChange={e=>setMinutes(e.target.value)}/></label></div>
       <fieldset className="options mock-options"><legend>Select questions</legend>{bank.map(row=><label key={row.id}><input type="checkbox" checked={selected.includes(row.id)} onChange={()=>setSelected(selected.includes(row.id)?selected.filter(id=>id!==row.id):[...selected,row.id])}/>{row.id} · {row.title}</label>)}</fieldset><button className="btn primary" disabled={!selected.length}>Save mock template</button>
     </form>}
-    <div className="stack">{[...mockTemplates,...state.mocks].filter(mock=>(mock.course||'cpn6')===course).map(mock=><article className="card row-card" key={mock.id}><IconTile icon={ClipboardList} color="blue"/><div><h3>{mock.title}</h3><p>{mock.minutes} min · {mock.ids.length} {mock.ids.length===1?'activity':'activities'}</p></div><button className="btn primary push-right" onClick={()=>start('mock',mock.title,mock.minutes,mock.ids)}>Start</button>{state.mocks.some(row=>row.id===mock.id)&&<button className="icon-button" title="Delete template" aria-label="Delete template" onClick={()=>update(s=>({...s,mocks:s.mocks.filter(row=>row.id!==mock.id)}))}><Trash2 size={17}/></button>}</article>)}</div>
+    <div className="stack">{[...mockTemplates,...state.mocks].filter(mock=>mock.course===course&&mock.ids.length>0&&mock.ids.every(id=>bank.some(row=>row.id===id))).map(mock=><article className="card row-card" key={mock.id}><IconTile icon={ClipboardList} color="blue"/><div><h3>{mock.title}</h3><p>{mock.minutes} min · {mock.ids.length} {mock.ids.length===1?'activity':'activities'}</p></div><button className="btn primary push-right" onClick={()=>start('mock',mock.title,mock.minutes,mock.ids)}>Start</button>{state.mocks.some(row=>row.id===mock.id)&&<button className="icon-button" title="Delete template" aria-label="Delete template" onClick={()=>update(s=>({...s,mocks:s.mocks.filter(row=>row.id!==mock.id)}))}><Trash2 size={17}/></button>}</article>)}</div>
   </>
 }
 
@@ -113,7 +113,7 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
   const runUpdate=course==='cpn5' ? fn=>update(s=>{const next=fn({...s,run:s.n5Run});return {...s,n5Run:next.run}}) : update
   function saveDraft(id,draft){update(s=>({...s,drafts:{...s.drafts,[id]:draft}}))}
   function toggleBookmark(id){update(s=>({...s,bookmarks:s.bookmarks.includes(id)?s.bookmarks.filter(item=>item!==id):[...s.bookmarks,id]}))}
-  function start(kind,title,minutes,ids){runUpdate(s=>({...s,run:{id:crypto.randomUUID(),kind,title,ids,course,answers:{},deadline:Date.now()+minutes*60_000}}))}
+  function start(kind,title,minutes,ids){const allowed=kind==='quiz'?activeQuiz:bank;if(!ids.length||new Set(ids).size!==ids.length||!ids.every(id=>allowed.some(row=>row.id===id)))return;runUpdate(s=>({...s,run:{id:crypto.randomUUID(),kind,title,ids,course,answers:{},deadline:Date.now()+minutes*60_000}}))}
   const nextTab=id=>{setTab(id);setApp('');setFilters({query:'',topic:'',skill:'',type:'',session:''})}
   return <>
     <Header eyebrow="EXAM PREPARATION" title="Practice Hub" description="Work through exam-style questions, test recall and rehearse under time pressure."/>

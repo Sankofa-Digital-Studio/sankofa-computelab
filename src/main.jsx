@@ -40,11 +40,12 @@ const nav = [
 ]
 const valid=new Set([...nav.map(row=>row[0]),'admin'])
 const pageFromHash=()=>{const id=window.location.hash.slice(1).split('/')[0];return valid.has(id)?id:'overview'}
+const routeCourse=id=>id==='n5-gate'||/^topic-[1-5]$/.test(id)?'cpn5':id==='n6-hub'?'cpn6':null
 const chosenCourse=()=>{try{return courses.some(row=>row.id===localStorage.getItem('sankofa-course'))?localStorage.getItem('sankofa-course'):'cpn6'}catch{return 'cpn6'}}
 function App(){
   const [page,setPage]=useState(pageFromHash)
   const [selectedChallenge,setSelectedChallenge]=useState(()=>window.location.hash.split('/')[1]||'')
-  const [course,setCourse]=useState(chosenCourse)
+  const [course,setCourse]=useState(()=>routeCourse(pageFromHash())||chosenCourse())
   const [state,setState]=useState(load)
   const [tab,setTab]=useState('questions')
   const [app,setApp]=useState('')
@@ -55,7 +56,7 @@ function App(){
   const toastTimer=useRef()
   const stateRef=useRef(state)
   useEffect(()=>{
-    const move=()=>{setPage(pageFromHash());setSelectedChallenge(window.location.hash.split('/')[1]||'');setMenu(false);window.scrollTo(0,0)}
+    const move=()=>{const next=pageFromHash();const required=routeCourse(next);if(required){setCourse(required);try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(next);setSelectedChallenge(window.location.hash.split('/')[1]||'');setMenu(false);window.scrollTo(0,0)}
     const connection=()=>setOnline(navigator.onLine)
     const request=e=>{e.preventDefault();setInstall(e)}
     const installed=()=>setInstall(null)
@@ -72,19 +73,21 @@ function App(){
     setState(next)
     try{localStorage.setItem(key,JSON.stringify(next))}catch{setTimeout(()=>notify('Browser storage is full or unavailable. Changes may be lost when you close the page.'),0)}
   }
-  function chooseCourse(id){setCourse(id);setApp('');try{localStorage.setItem('sankofa-course',id)}catch{}}
-  function go(id){setPage(id);setMenu(false);if(window.location.hash!=='#'+id)window.location.hash=id;window.scrollTo(0,0)}
+  function chooseCourse(id){if(!courses.some(row=>row.id===id)||id===course)return;setCourse(id);setApp('');setTab('questions');setSelectedChallenge('');try{localStorage.setItem('sankofa-course',id)}catch{};go('overview')}
+  function go(id){const required=routeCourse(id);if(required&&required!==course){setCourse(required);setApp('');try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(id);setMenu(false);if(window.location.hash!=='#'+id)window.location.hash=id;window.scrollTo(0,0)}
   function chooseChallenge(id){setPage('challenges');setSelectedChallenge(id);window.location.hash='challenges'+(id?'/'+id:'');window.scrollTo(0,0)}
   function openPractice(id,application=''){setTab(id);setApp(application);go('practice')}
   function commit(rows,runId){
     update(s=>commitAttemptRows(s,rows,runId,new Date().toISOString()))
   }
   const shared={state,update,course,notify}
+  const visibleNav=nav.filter(([id])=>!routeCourse(id)||routeCourse(id)===course)
+  const groups=[['LEARN',['overview','learning','topic-1','topic-2','topic-3','topic-4','topic-5','n6-hub']],['PRACTISE & ASSESS',['practice','challenges','n5-gate','progress']],['RESOURCES & SUPPORT',['library','assignments','feedback','notices']]]
   const pages={
     overview:<Dashboard state={state} onNav={go} onPractice={openPractice} questions={[...questions,...levelQuestions]} course={course} setCourse={chooseCourse} courses={courses}/>,
     library:<Library key={course} {...shared} setCourse={chooseCourse}/>,
     practice:<Practice key={course} {...shared} tab={tab} setTab={setTab} app={app} setApp={setApp} commit={commit}/>,
-    challenges:<ChallengeLab {...shared} selected={selectedChallenge} choose={chooseChallenge}/>,
+    challenges:<ChallengeLab key={course} {...shared} selected={selectedChallenge} choose={chooseChallenge}/>,
     learning:<Learning key={course + selectedChallenge} initialTab={selectedChallenge === 'diagnose' ? 'diagnose' : 'path'} {...shared} onNav={go}/>,
     'n5-gate':<N5Gate notify={notify} onNav={go}/>,
     'topic-1':<Topic1 notify={notify} onNav={go}/>,
@@ -105,8 +108,8 @@ function App(){
     <aside className={'sidebar '+(menu?'visible':'')}>
       <a href="#overview" className="brand" onClick={()=>go('overview')}><span className="brand-mark"><Monitor size={21} strokeWidth={2}/></span><span>ComputeLab <small>Sankofa · Computer Practice</small></span></a>
       <button className="icon-button close-menu" aria-label="Close navigation" onClick={()=>setMenu(false)}><X size={21}/></button>
-      <div className="nav-label">WORKSPACE</div>
-      <nav aria-label="Main navigation">{nav.map(([id,label,Icon])=><a key={id} href={'#'+id} className={id===page?'active':''} aria-current={id===page?'page':undefined} onClick={()=>go(id)}><Icon size={18} strokeWidth={1.8}/><span>{label}</span></a>)}</nav>
+      <div className="nav-label">{courses.find(row=>row.id===course)?.title}</div>
+      <nav aria-label="Main navigation">{groups.map(([label,ids])=><React.Fragment key={label}><div className="nav-label">{label}</div>{ids.map(id=>visibleNav.find(row=>row[0]===id)).filter(Boolean).map(([id,label,Icon])=><a key={id} href={'#'+id} className={id===page?'active':''} aria-current={id===page?'page':undefined} onClick={()=>go(id)}><Icon size={18} strokeWidth={1.8}/><span>{label}</span></a>)}</React.Fragment>)}</nav>
       <div className="sidebar-footer">{install&&<button className="btn outline install" onClick={async()=>{await install.prompt();setInstall(null)}}>Install ComputeLab</button>}<a href="#admin" className={'admin-link '+(page==='admin'?'active':'')} aria-current={page==='admin'?'page':undefined} onClick={()=>go('admin')}><Settings2 size={18}/> Lecturer console <ArrowUpRight size={15}/></a><p>Progress saved on this device</p></div>
     </aside>
     <div className="workspace">
@@ -114,9 +117,9 @@ function App(){
         <div className="top-left"><button className="icon-button menu-button" aria-expanded={menu} aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={23}/></button><span className="top-crumb">{nav.find(item=>item[0]===page)?.[1]||'Lecturer Console'}</span><span className="mobile-brand">Sankofa ComputeLab</span></div>
         <div className="top-right"><span className={'status '+(!online?'offline':'')}>{online?<Wifi size={15}/>:<CloudOff size={15}/>} <span>{online?'Online':'Offline'}</span></span><a href="#notices" className="icon-button top-bell" aria-label="College notices" onClick={()=>go('notices')}><Bell size={19}/></a><label className="course-switch"><span className="avatar">{courses.find(row=>row.id===course)?.code}</span><select aria-label="Active course shortcut" value={course} onChange={e=>chooseCourse(e.target.value)}>{courses.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select><ChevronDown size={14}/></label></div>
       </header>
-      <main id="main-content" tabIndex={-1}><Suspense fallback={<div className="card padded">Loading workspace…</div>}>{pages[page]}</Suspense></main>
+      <main id="main-content" tabIndex={-1}><Suspense fallback={<div className="card padded">Loading workspace…</div>}>{(!routeCourse(page)||routeCourse(page)===course)?pages[page]:pages.overview}</Suspense></main>
     </div>
-    <nav className="bottom-nav" aria-label="Quick navigation">{nav.filter(row=>!['learning','n5-gate','topic-1','topic-2','topic-3','topic-4','topic-5','n6-hub'].includes(row[0])).slice(0,5).map(([id,label,Icon])=><a key={id} href={'#'+id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/><span>{{overview:'Overview',library:'Library',practice:'Practice',challenges:'Lab',progress:'Progress'}[id]}</span></a>)}<button onClick={()=>setMenu(true)} aria-label="More pages"><Menu size={19}/><span>More</span></button></nav>
+    <nav className="bottom-nav" aria-label="Quick navigation">{['overview','learning','practice','progress'].map(id=>visibleNav.find(row=>row[0]===id)).map(([id,label,Icon])=><a key={id} href={'#'+id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/><span>{{overview:'Home',learning:'Learn',library:'Library',practice:'Practice',challenges:'Lab',progress:'Progress'}[id]}</span></a>)}<button onClick={()=>setMenu(true)} aria-label="More pages"><Menu size={19}/><span>More</span></button></nav>
     {toast&&<div className="toast" role="status">{toast}</div>}
   </div>
 }
