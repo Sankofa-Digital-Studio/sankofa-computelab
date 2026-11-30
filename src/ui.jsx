@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { diagnosticAction } from './diagnostic-action.js'
+import { studentJourney } from './student-journey.js'
 import { CapabilityDisclosure } from './CapabilityDisclosure.jsx'
 import { capabilities } from './capabilities.js'
 import { readGateStore } from './n5-gate-engine.js'
@@ -22,6 +22,7 @@ export function Select({label,options,value,onChange,all}) {
   return <label className="field"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{options.map(option=>typeof option==='string' ? <option key={option}>{option}</option> : <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>
 }
 export function Dashboard({state,onNav,onPractice,questions,course,setCourse,courses}) {
+  const journey=studentJourney(state,course)
   const touched = new Set(state.attempts.filter(row=>questions.some(q=>q.id===row.id && q.course===course)).map(row=>row.id))
   const count = questions.filter(row=>row.course===course).length
   const percent = count ? Math.round(touched.size/count*100) : 0
@@ -91,15 +92,16 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
         )}
       </section>
     )}
-    <section className="hero">
-      <div className="hero-copy">
-        <div className="hero-kicker"><GraduationCap size={16}/> EXAM PREPARATION</div>
-        <h2>{courses.find(c=>c.id===course)?.title}</h2>
-        <p>Build your answer, check the evidence and apply the skill when the facts change.</p>
-        <div className="hero-actions"><a className="btn accent" href="#learning/diagnose">{diagnosticAction(state.learning?.[course]?.run)} <ArrowRight size={17}/></a>{count>0&&<button className="btn hero-secondary" onClick={()=>onNav('library')}>Browse study materials <ArrowUpRight size={16}/></button>}</div>
-      </div>
-      <div className="hero-art" aria-hidden="true"><div className="orbit first"/><div className="orbit second"/><div className="art-grid"/><div className="art-book"><BookOpen size={82} strokeWidth={1.12}/></div><span className="art-chip chip-sheet"><Table2 size={26}/></span><span className="art-chip chip-quiz"><FileCheck2 size={25}/></span><span className="art-star star-one">✦</span><span className="art-star star-two">✧</span><span className="art-dot"/></div>
+    <section className="hero" aria-label="Recommended next action">
+      <div className="hero-copy"><div className="hero-kicker"><GraduationCap size={16}/> YOUR NEXT STEP</div><h2>{journey.next.title}</h2><p>{journey.next.description}</p><div className="hero-actions"><button className="btn accent" onClick={()=>onNav(journey.next.route)}>Continue learning <ArrowRight size={17}/></button><button className="btn hero-secondary" onClick={()=>onNav('library')}>Study materials</button></div></div>
     </section>
+    <section className="card padded" aria-label="Learning journey" style={{marginTop:16}}>
+      <div className="section-head"><div><h2>Your learning journey</h2><p>Follow the recommended sequence or revisit any stage.</p></div></div>
+      <div className="tool-grid">{journey.steps.map((step,index)=><button className="tool-card" key={step.id} onClick={()=>onNav(step.route)}><small>{String(index+1).padStart(2,'0')} · {step.done?'Evidence recorded':'To do'}</small><h3>{step.title}</h3><p>{step.description}</p><ArrowRight size={17}/></button>)}</div>
+      <div className="learning-summary"><div><strong>{journey.diagnostic?journey.diagnostic.correct+'/'+journey.diagnostic.total:'Not assessed'}</strong><span>Diagnostic recall</span></div><div><strong>{journey.repairs.completed}/{journey.repairs.total}</strong><span>Targeted corrections recorded</span></div><div><strong>{journey.proofs}</strong><span>Practical evidence logs</span></div></div>
+      <p className="learning-note">These records describe learning activity, not certified competence or exam readiness.</p>
+    </section>
+    <details style={{marginTop:16}}><summary>Explore course modules and intervention gates</summary>
     {course==='cpn5'&&<section className="card n5g-callout" aria-label="N5 Gates 01-06 readiness workflow">
       <div className="n5g-callout-copy">
         <div className="eyebrow"><ShieldCheck size={14}/> N5 INTERVENTION SEQUENCE · GATES 01–06</div>
@@ -125,9 +127,10 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
         <a className="btn primary" href="#n6-hub" onClick={e=>{e.preventDefault();onNav('n6-hub')}}>Open N6 Modules 2–5 Hub <ArrowRight size={16}/></a>
       </div>
     </section>}
+    </details>
     <div className="dashboard-body">
       <section>
-        <div className="section-head"><div><h2>Practice tools</h2><p>Choose how you want to prepare.</p></div></div>
+        <div className="section-head"><div><h2>Explore learning tools</h2><p>Choose a specific activity when you need it.</p></div></div>
         <div className="tool-grid">{toolActions.map(([icon,color,title,description,action])=><button className="tool-card" onClick={action} key={title}><IconTile icon={icon} color={color}/><ArrowUpRight className="card-arrow" size={17}/><h3>{title}</h3><p>{description}</p></button>)}</div>
       </section>
       <section>
