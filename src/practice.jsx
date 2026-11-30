@@ -58,7 +58,7 @@ const clock = seconds => Math.floor(seconds/60)+':'+String(seconds%60).padStart(
 function Run({run,update,commit}) {
   const [remaining,setRemaining]=useState(()=>Math.max(0,Math.ceil((run.deadline-Date.now())/1000)))
   const [marks,setMarks]=useState({})
-  const items=run.ids.map(id=>[...quizItems,...questions].find(row=>row.id===id)).filter(Boolean)
+  const items=run.ids.map(id=>(run.kind==='quiz'?quizItems:questions).find(row=>row.id===id&&row.course===run.course))
   const expired=remaining===0
   const submitted=run.finished || expired
   const answered=items.filter(row=>String(run.answers[row.id]??'').trim()!=='').length
@@ -71,7 +71,7 @@ function Run({run,update,commit}) {
   },[run.deadline])
   useEffect(()=>{
     if(!submitted||run.finished&&run.recorded||run.kind!=='quiz') return
-    commit(items.map(row=>({id:row.id,app:row.app,skill:row.skill||row.title,course:run.course||'cpn6',earned:run.answers[row.id]===row.answer?1:0,possible:1,response:row.options[run.answers[row.id]]||'',kind:'Timed quiz'})),run.id)
+    commit(items.map(row=>({id:row.id,app:row.app,skill:row.skill||row.title,course:run.course,earned:run.answers[row.id]===row.answer?1:0,possible:1,response:row.options[run.answers[row.id]]||'',kind:'Timed quiz'})),run.id)
   },[submitted,run.finished,run.recorded])
   const quizScore=run.kind==='quiz'&&items.filter(row=>run.answers[row.id]===row.answer).length
   return <section className="run">
@@ -81,7 +81,7 @@ function Run({run,update,commit}) {
       {submitted&&(row.options||String(run.answers[row.id]||'').trim())&&<div className="memo"><h4>{row.options?'Answer check':'Practice memo'}</h4><p>{row.check}</p>{!row.options&&!run.recorded&&<label className="field"><span>Self-mark / {row.marks}</span><input type="number" min="0" max={row.marks} step="1" value={marks[row.id]??''} onChange={e=>setMarks({...marks,[row.id]:e.target.value})}/></label>}</div>}
     </article>)}
     {!submitted&&<button className="btn primary" disabled={!answered} onClick={()=>saveRun({finished:true})}>Finish & submit</button>}
-    {submitted&&run.kind==='mock'&&!run.recorded&&<button className="btn primary" disabled={items.some(row=>String(run.answers[row.id]||'').trim()&&(marks[row.id]===''||marks[row.id]===undefined||Number(marks[row.id])<0||Number(marks[row.id])>row.marks||!Number.isInteger(Number(marks[row.id]))))} onClick={()=>commit(items.map(row=>({id:row.id,app:row.app,skill:row.skill||row.title,course:run.course||'cpn6',earned:Number(marks[row.id]||0),possible:row.marks,response:run.answers[row.id]||'',kind:'Self-marked mock'})),run.id)}>Save mock scores</button>}
+    {submitted&&run.kind==='mock'&&!run.recorded&&<button className="btn primary" disabled={items.some(row=>String(run.answers[row.id]||'').trim()&&(marks[row.id]===''||marks[row.id]===undefined||Number(marks[row.id])<0||Number(marks[row.id])>row.marks||!Number.isInteger(Number(marks[row.id]))))} onClick={()=>commit(items.map(row=>({id:row.id,app:row.app,skill:row.skill||row.title,course:run.course,earned:Number(marks[row.id]||0),possible:row.marks,response:run.answers[row.id]||'',kind:'Self-marked mock'})),run.id)}>Save mock scores</button>}
     {run.recorded&&<button className="btn outline" onClick={()=>update(s=>({...s,run:null}))}><ArrowLeft size={17}/> Back to practice</button>}
     {!submitted&&<button className="btn text-button" onClick={()=>{if(window.confirm('Discard this attempt?'))update(s=>({...s,run:null}))}}>Discard attempt</button>}
   </section>
@@ -109,7 +109,10 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
   const subset = bank.filter(row=>matches(row,{...filters,app}))
   const bookmarked = bank.filter(row=>state.bookmarks.includes(row.id))
   const activeQuiz=course==='cpn5'?n5Quiz:quiz
-  const run=course==='cpn5'?state.n5Run:state.run
+  const storedRun=course==='cpn5'?state.n5Run:state.run
+  const allowedRunItems=storedRun?.kind==='quiz'?activeQuiz:bank
+  const validRun=storedRun&&storedRun.course===course&&['quiz','mock'].includes(storedRun.kind)&&Array.isArray(storedRun.ids)&&storedRun.ids.length>0&&new Set(storedRun.ids).size===storedRun.ids.length&&storedRun.ids.every(id=>allowedRunItems.some(row=>row.id===id&&row.course===course))&&storedRun.answers&&typeof storedRun.answers==='object'&&!Array.isArray(storedRun.answers)&&Number.isFinite(storedRun.deadline)
+  const run=validRun?storedRun:null
   const runUpdate=course==='cpn5' ? fn=>update(s=>{const next=fn({...s,run:s.n5Run});return {...s,n5Run:next.run}}) : update
   function saveDraft(id,draft){update(s=>({...s,drafts:{...s.drafts,[id]:draft}}))}
   function toggleBookmark(id){update(s=>({...s,bookmarks:s.bookmarks.includes(id)?s.bookmarks.filter(item=>item!==id):[...s.bookmarks,id]}))}
@@ -131,9 +134,10 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
       {!(tab==='saved'?bookmarked:subset).length&&<Empty icon={tab==='saved'?Bookmark:Search} title={tab==='saved'?'No bookmarks yet':'No matching questions'}>{tab==='saved'?'Use the bookmark icon beside a question to save it for review.':<button className="btn outline" onClick={()=>nextTab('questions')}>Clear filters</button>}</Empty>}
     </>}
     {tab==='flashcards'&&<Flashcards state={state} update={update} course={course}/>}
+    {(tab==='quiz'||tab==='mocks')&&storedRun&&!run&&<Empty title="Saved assessment requires recovery">This assessment cannot be safely resumed. Your saved record has been retained.</Empty>}
     {(tab==='quiz'||tab==='mocks')&&run&&<Run key={run.id} run={run} update={runUpdate} commit={commit}/>}
-    {tab==='quiz'&&!run&&<div className="card feature-card"><IconTile icon={Timer} color="mint"/><h2>{course==='cpn5'?'N5':'N6'} skills check</h2><p>Six questions covering theory and practical skills. Your answers are marked after submission or when time runs out.</p><div className="button-row"><span className="pill neutral">5 minutes</span><span className="pill neutral">6 questions</span></div><button className="btn primary" onClick={()=>start('quiz',course==='cpn5'?'N5 skills check':'N6 skills check',5,activeQuiz.map(row=>row.id))}>Start timed quiz <ArrowRight size={17}/></button></div>}
-    {tab==='mocks'&&!run&&<MockBuilder state={state} update={update} start={start} bank={bank} course={course}/>}
+    {tab==='quiz'&&!storedRun&&<div className="card feature-card"><IconTile icon={Timer} color="mint"/><h2>{course==='cpn5'?'N5':'N6'} skills check</h2><p>Six questions covering theory and practical skills. Your answers are marked after submission or when time runs out.</p><div className="button-row"><span className="pill neutral">5 minutes</span><span className="pill neutral">6 questions</span></div><button className="btn primary" onClick={()=>start('quiz',course==='cpn5'?'N5 skills check':'N6 skills check',5,activeQuiz.map(row=>row.id))}>Start timed quiz <ArrowRight size={17}/></button></div>}
+    {tab==='mocks'&&!storedRun&&<MockBuilder state={state} update={update} start={start} bank={bank} course={course}/>}
   </>
 }
 
