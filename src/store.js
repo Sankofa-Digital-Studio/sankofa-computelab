@@ -31,7 +31,11 @@ export function materialCatalogue(base, local) {
 }
 export function commitAttemptRows(state, rows, runId, date) {
   const key = runId && state.n5Run?.id === runId ? 'n5Run' : 'run'
-  if (runId && (state[key]?.id !== runId || state[key].recorded)) return state
+  if (runId) {
+    const run=state[key]
+    const course=key==='n5Run'?'cpn5':'cpn6'
+    if (!run || run.id!==runId || run.recorded || run.course!==course || !Array.isArray(run.ids) || !run.ids.length || new Set(run.ids).size!==run.ids.length || !Array.isArray(rows) || rows.length!==run.ids.length || new Set(rows.map(row=>row.id)).size!==rows.length || !rows.every(row=>row.course===course&&run.ids.includes(row.id)&&Number.isInteger(row.earned)&&Number.isInteger(row.possible)&&row.possible>0&&row.earned>=0&&row.earned<=row.possible)) return state
+  }
   return {
     ...state,
     attempts:[...state.attempts, ...rows.map(row => ({...row,date}))],
