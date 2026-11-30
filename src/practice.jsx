@@ -1,3 +1,4 @@
+import { validateAssessment, archiveAssessment } from './assessment-recovery.js'
 import { ChallengeProgress } from './challenge'
 import React,{useEffect,useState} from 'react'
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, CircleHelp, ClipboardList, Layers3, Lightbulb, LockKeyhole, Plus, RotateCcw, Search, Timer, Trash2 } from 'lucide-react'
@@ -75,7 +76,7 @@ function Run({run,update,commit}) {
   },[submitted,run.finished,run.recorded])
   const quizScore=run.kind==='quiz'&&items.filter(row=>run.answers[row.id]===row.answer).length
   return <section className="run">
-    <div className="run-top card"><div><h2>{run.title}</h2><p>{answered} of {items.length} answered {submitted&&run.kind==='quiz'?' · Score '+quizScore+'/'+items.length:''}</p></div><span className={'timer '+(remaining<60?'urgent':'')}><Timer size={18}/> {submitted ? 'Finished' : clock(remaining)}</span></div>
+    <div className="run-top card"><div><p className="eyebrow">Computer Practice {run.course==='cpn5'?'N5':'N6'} · {run.kind==='quiz'?'Timed quiz':'Mock exam'}</p><h2>{run.title}</h2><p>{answered} of {items.length} answered {submitted&&run.kind==='quiz'?' · Score '+quizScore+'/'+items.length:''}</p></div><span className={'timer '+(remaining<60?'urgent':'')}><Timer size={18}/> {submitted ? 'Finished' : clock(remaining)}</span></div>
     {items.map((row,i)=><article className="card run-question" key={row.id}><div className="eyebrow">{i+1} / {items.length} · {row.app} · {row.marks} {row.marks===1?'mark':'marks'}</div><h3>{row.title}</h3><p>{row.prompt}</p>
       {row.options?<fieldset disabled={submitted} className="options"><legend className="sr-only">Choose an answer</legend>{row.options.map((option,j)=><label key={option} className={submitted&&row.answer===j?'correct':''}><input type="radio" name={row.id} checked={run.answers[row.id]===j} onChange={()=>saveRun({answers:{...run.answers,[row.id]:j}})}/>{option}</label>)}</fieldset>:<label className="field"><span>Your answer or working notes</span><textarea disabled={submitted} value={run.answers[row.id]||''} onChange={e=>saveRun({answers:{...run.answers,[row.id]:e.target.value}})}/></label>}
       {submitted&&(row.options||String(run.answers[row.id]||'').trim())&&<div className="memo"><h4>{row.options?'Answer check':'Practice memo'}</h4><p>{row.check}</p>{!row.options&&!run.recorded&&<label className="field"><span>Self-mark / {row.marks}</span><input type="number" min="0" max={row.marks} step="1" value={marks[row.id]??''} onChange={e=>setMarks({...marks,[row.id]:e.target.value})}/></label>}</div>}
@@ -110,9 +111,16 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
   const bookmarked = bank.filter(row=>state.bookmarks.includes(row.id))
   const activeQuiz=course==='cpn5'?n5Quiz:quiz
   const storedRun=course==='cpn5'?state.n5Run:state.run
-  const allowedRunItems=storedRun?.kind==='quiz'?activeQuiz:bank
-  const validRun=storedRun&&storedRun.course===course&&['quiz','mock'].includes(storedRun.kind)&&Array.isArray(storedRun.ids)&&storedRun.ids.length>0&&new Set(storedRun.ids).size===storedRun.ids.length&&storedRun.ids.every(id=>allowedRunItems.some(row=>row.id===id&&row.course===course))&&storedRun.answers&&typeof storedRun.answers==='object'&&!Array.isArray(storedRun.answers)&&Number.isFinite(storedRun.deadline)
-  const run=validRun?storedRun:null
+  const run=validateAssessment(storedRun,course,activeQuiz,bank)?storedRun:null
+  const [recoveryNotice,setRecoveryNotice]=useState('')
+  const [confirmArchive,setConfirmArchive]=useState(false)
+  const assessmentTab=storedRun?.kind==='mock'?'mocks':'quiz'
+  function archiveRun(){
+    update(s=>archiveAssessment(s,course,storedRun,new Date().toISOString()))
+    setConfirmArchive(false)
+    setRecoveryNotice('Previous assessment archived on this device. You can now start a new assessment.')
+    nextTab(assessmentTab)
+  }
   const runUpdate=course==='cpn5' ? fn=>update(s=>{const next=fn({...s,run:s.n5Run});return {...s,n5Run:next.run}}) : update
   function saveDraft(id,draft){update(s=>({...s,drafts:{...s.drafts,[id]:draft}}))}
   function toggleBookmark(id){update(s=>({...s,bookmarks:s.bookmarks.includes(id)?s.bookmarks.filter(item=>item!==id):[...s.bookmarks,id]}))}
@@ -120,6 +128,11 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
   const nextTab=id=>{setTab(id);setApp('');setFilters({query:'',topic:'',skill:'',type:'',session:''})}
   return <>
     <Header eyebrow="EXAM PREPARATION" title="Practice Hub" description="Work through exam-style questions, test recall and rehearse under time pressure."/>
+    <section className="card feature-card" aria-label="Assessment status">
+      <p className="eyebrow">Computer Practice {course==='cpn5'?'N5':'N6'} · Assessment centre</p>
+      {recoveryNotice&&<p role="status">{recoveryNotice}</p>}
+      {storedRun&&!run?<><h2>Saved assessment needs attention</h2><p role="alert">This saved assessment has inconsistent or incomplete information. It cannot be marked safely. Your original answers are still on this device.</p><p>Archive the saved record to keep your work and unlock a fresh assessment.</p>{confirmArchive?<div className="button-row"><button className="btn primary" onClick={archiveRun}>Confirm archive and start fresh</button><button className="btn outline" onClick={()=>setConfirmArchive(false)}>Cancel</button></div>:<button className="btn primary" onClick={()=>setConfirmArchive(true)}>Archive and start again</button>}</>:run?<><h2>{run.recorded?'Assessment completed':run.finished||run.deadline<=Date.now()?'Assessment awaiting review':'Continue your assessment'}</h2><p>{run.title} · {run.kind==='mock'?'Mock exam':'Timed quiz'}</p><button className="btn primary" onClick={()=>nextTab(assessmentTab)}>{run.recorded?'View results':'Open assessment'} <ArrowRight size={16}/></button></>:<><h2>Ready to practise?</h2><p>Choose a timed skills check or a reusable mock exam. Answer checks appear only after submission or time expiry.</p><div className="button-row"><button className="btn primary" onClick={()=>nextTab('quiz')}>Timed quiz</button><button className="btn outline" onClick={()=>nextTab('mocks')}>Mock exams</button></div></>}
+    </section>
     <nav className="tabs" aria-label="Practice tools">{tabs.map(([id,label])=><button key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>nextTab(id)}>{label}</button>)}</nav>
     {(tab==='questions'||tab==='saved')&&<>
       {tab==='questions'&&<div className="card filter-card"><label className="search"><Search size={19}/><input aria-label="Search questions" placeholder="Search questions or skills" value={filters.query} onChange={e=>set('query',e.target.value)}/></label><div className="filters">
@@ -134,8 +147,8 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
       {!(tab==='saved'?bookmarked:subset).length&&<Empty icon={tab==='saved'?Bookmark:Search} title={tab==='saved'?'No bookmarks yet':'No matching questions'}>{tab==='saved'?'Use the bookmark icon beside a question to save it for review.':<button className="btn outline" onClick={()=>nextTab('questions')}>Clear filters</button>}</Empty>}
     </>}
     {tab==='flashcards'&&<Flashcards state={state} update={update} course={course}/>}
-    {(tab==='quiz'||tab==='mocks')&&storedRun&&!run&&<Empty title="Saved assessment requires recovery">This assessment cannot be safely resumed. Your saved record has been retained.<button className="btn outline" onClick={()=>{if(window.confirm("Archive this saved assessment and start again?"))update(s=>{const slot=course==='cpn5'?'n5Run':'run';return s[slot]===storedRun?{...s,[slot]:null,assessmentRecovery:[...(Array.isArray(s.assessmentRecovery)?s.assessmentRecovery:[]),{slot,record:storedRun,archivedAt:new Date().toISOString()}]}:s})}}>Archive and start again</button></Empty>}
-    {(tab==='quiz'||tab==='mocks')&&run&&<Run key={run.id} run={run} update={runUpdate} commit={commit}/>}
+
+    {tab===assessmentTab&&run&&<Run key={run.id} run={run} update={runUpdate} commit={commit}/>}
     {tab==='quiz'&&!storedRun&&<div className="card feature-card"><IconTile icon={Timer} color="mint"/><h2>{course==='cpn5'?'N5':'N6'} skills check</h2><p>Six questions covering theory and practical skills. Your answers are marked after submission or when time runs out.</p><div className="button-row"><span className="pill neutral">5 minutes</span><span className="pill neutral">6 questions</span></div><button className="btn primary" onClick={()=>start('quiz',course==='cpn5'?'N5 skills check':'N6 skills check',5,activeQuiz.map(row=>row.id))}>Start timed quiz <ArrowRight size={17}/></button></div>}
     {tab==='mocks'&&!storedRun&&<MockBuilder state={state} update={update} start={start} bank={bank} course={course}/>}
   </>
