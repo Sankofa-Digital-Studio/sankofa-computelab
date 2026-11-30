@@ -39,6 +39,8 @@ const nav = [
   ['notices','College Notices',Bell]
 ]
 const valid=new Set([...nav.map(row=>row[0]),'admin'])
+const subroute=()=>window.location.hash.split('/')[1]||''
+const practiceTab=()=>['questions','flashcards','quiz','mocks','saved'].includes(subroute())?subroute():'questions'
 const pageFromHash=()=>{const id=window.location.hash.slice(1).split('/')[0];return valid.has(id)?id:'overview'}
 const routeCourse=id=>id==='n5-gate'||/^topic-[1-5]$/.test(id)?'cpn5':id==='n6-hub'?'cpn6':null
 const chosenCourse=()=>{try{return courses.some(row=>row.id===localStorage.getItem('sankofa-course'))?localStorage.getItem('sankofa-course'):'cpn6'}catch{return 'cpn6'}}
@@ -47,7 +49,7 @@ function App(){
   const [selectedChallenge,setSelectedChallenge]=useState(()=>window.location.hash.split('/')[1]||'')
   const [course,setCourse]=useState(()=>routeCourse(pageFromHash())||chosenCourse())
   const [state,setState]=useState(load)
-  const [tab,setTab]=useState('questions')
+  const [tab,setTab]=useState(practiceTab)
   const [app,setApp]=useState('')
   const [menu,setMenu]=useState(false)
   const [online,setOnline]=useState(navigator.onLine)
@@ -56,7 +58,7 @@ function App(){
   const toastTimer=useRef()
   const stateRef=useRef(state)
   useEffect(()=>{
-    const move=()=>{const next=pageFromHash();const required=routeCourse(next);if(required){setCourse(required);try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(next);setSelectedChallenge(window.location.hash.split('/')[1]||'');setMenu(false);window.scrollTo(0,0)}
+    const move=()=>{const next=pageFromHash();const required=routeCourse(next);if(required){setCourse(required);try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(next);if(next==='practice')setTab(practiceTab());setSelectedChallenge(window.location.hash.split('/')[1]||'');setMenu(false);window.scrollTo(0,0)}
     const connection=()=>setOnline(navigator.onLine)
     const request=e=>{e.preventDefault();setInstall(e)}
     const installed=()=>setInstall(null)
@@ -74,21 +76,21 @@ function App(){
     try{localStorage.setItem(key,JSON.stringify(next))}catch{setTimeout(()=>notify('Browser storage is full or unavailable. Changes may be lost when you close the page.'),0)}
   }
   function chooseCourse(id){if(!courses.some(row=>row.id===id)||id===course)return;setCourse(id);setApp('');setTab('questions');setSelectedChallenge('');try{localStorage.setItem('sankofa-course',id)}catch{};go('overview')}
-  function go(id){const required=routeCourse(id);if(required&&required!==course){setCourse(required);setApp('');try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(id);setMenu(false);if(window.location.hash!=='#'+id)window.location.hash=id;window.scrollTo(0,0)}
+  function go(destination){const [id,detail='']=destination.split('/');const required=routeCourse(id);if(required&&required!==course){setCourse(required);setApp('');try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(id);setSelectedChallenge(detail);if(id==='practice'&&detail)setTab(detail);setMenu(false);if(window.location.hash!=='#'+destination)window.location.hash=destination;window.scrollTo(0,0)}
   function chooseChallenge(id){setPage('challenges');setSelectedChallenge(id);window.location.hash='challenges'+(id?'/'+id:'');window.scrollTo(0,0)}
-  function openPractice(id,application=''){setTab(id);setApp(application);go('practice')}
+  function openPractice(id,application=''){setTab(id);setApp(application);go('practice/'+id)}
   function commit(rows,runId){
     update(s=>commitAttemptRows(s,rows,runId,new Date().toISOString()))
   }
   const shared={state,update,course,notify}
   const visibleNav=nav.filter(([id])=>!routeCourse(id)||routeCourse(id)===course)
-  const groups=[['LEARN',['overview','learning','topic-1','topic-2','topic-3','topic-4','topic-5','n6-hub']],['PRACTISE & ASSESS',['practice','challenges','n5-gate','progress']],['RESOURCES & SUPPORT',['library','assignments','feedback','notices']]]
+  const groups=[['YOUR LEARNING',['overview','learning','practice','progress']],['COURSE MATERIAL & EXERCISES',['topic-1','topic-2','topic-3','topic-4','topic-5','n6-hub','challenges','n5-gate']],['RESOURCES & SUPPORT',['library','assignments','feedback','notices']]]
   const pages={
     overview:<Dashboard state={state} onNav={go} onPractice={openPractice} questions={[...questions,...levelQuestions]} course={course} setCourse={chooseCourse} courses={courses}/>,
     library:<Library key={course} {...shared} setCourse={chooseCourse}/>,
     practice:<Practice key={course} {...shared} tab={tab} setTab={setTab} app={app} setApp={setApp} commit={commit}/>,
     challenges:<ChallengeLab key={course} {...shared} selected={selectedChallenge} choose={chooseChallenge}/>,
-    learning:<Learning key={course + selectedChallenge} initialTab={selectedChallenge === 'diagnose' ? 'diagnose' : 'path'} {...shared} onNav={go}/>,
+    learning:<Learning key={course + selectedChallenge} initialTab={['diagnose','repair','path'].includes(selectedChallenge)?selectedChallenge:'path'} {...shared} onNav={go}/>,
     'n5-gate':<N5Gate notify={notify} onNav={go}/>,
     'topic-1':<Topic1 notify={notify} onNav={go}/>,
     'topic-2':<Topic2 notify={notify} onNav={go}/>,
