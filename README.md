@@ -19,9 +19,18 @@ The 2027 pilot targets one existing N5 gate with a diagnostic, targeted practice
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
 
+## Release verification and branch policy
+
+[![ComputeLab CI](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/workflows/ci.yml)
+
+Preserve `dev`, `preview` and `main`. Promote reviewed changes through these branches; retain unique work before removing temporary branches. Never force-reset divergent work. CI runs dependency installation, the complete test suite and production build using Node 22 and Python 3.12. A passing build does not certify browser UAT or curriculum compliance.
+
+The 30 November 2026 baseline `d3f5723` passed [post-merge CI](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/46482031974) and was confirmed READY at the [production alias](https://sankofa-computelab.vercel.app). Qualification-aware navigation and explicit assessment ownership were merged in [PR #24](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/24). Live interactive acceptance remains separate.
+
 ## Development
 
 ```sh
+python -m pip install openpyxl==3.1.5 python-docx==1.2.0
 npm ci
 npm run dev
 npm test
