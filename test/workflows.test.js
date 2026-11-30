@@ -17,8 +17,8 @@ test('verified bank retains unique task IDs and supports cross-filtering by sess
   assert.ok(quiz.every(row=>row.options[row.answer]))
 })
 test('scoring records a run once and weak areas use latest marks',()=>{
-  const active={...initial,run:{id:'run1'}}
-  const rows=[{id:'a',app:'Excel',skill:'References',earned:5,possible:10},{id:'b',app:'Word',skill:'Formatting',earned:12,possible:12}]
+  const active={...initial,run:{id:'run1',course:'cpn6',ids:['a','b']}}
+  const rows=[{id:'a',course:'cpn6',app:'Excel',skill:'References',earned:5,possible:10},{id:'b',course:'cpn6',app:'Word',skill:'Formatting',earned:12,possible:12}]
   const finished=commitAttemptRows(active,rows,'run1','2026-11-17')
   assert.equal(finished.run.recorded,true)
   assert.equal(commitAttemptRows(finished,rows,'run1','2026-11-17'),finished)
@@ -42,7 +42,7 @@ test('N5 and N6 practice use separate IDs and timed runs',()=>{
   assert.equal(new Set(ids).size,ids.length)
   assert.equal(levelQuestions.filter(row=>row.course==='cpn5').length,12)
   assert.ok(levelFlashcards.some(row=>row.course==='cpn5'))
-  const active={...initial,run:{id:'N6'},n5Run:{id:'N5'}}
+  const active={...initial,run:{id:'N6',course:'cpn6',ids:['QZ0']},n5Run:{id:'N5',course:'cpn5',ids:['N5-QZ0']}}
   const marked=commitAttemptRows(active,[{id:'N5-QZ0',course:'cpn5',earned:1,possible:1}],'N5','2026-11-17')
   assert.equal(marked.n5Run.recorded,true)
   assert.equal(marked.run,active.run)
