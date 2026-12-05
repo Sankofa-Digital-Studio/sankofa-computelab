@@ -15,9 +15,16 @@ The production preview opened all six destinations from the disclosure. This che
 
 > **N5 Gate 01 Student Flow (`#n5-gate`) & Phase 3 Backend**: Implements the student-side Gate 01 cycle (WebCrypto local auth/passphrase lock, 50-minute timed gate, rubric & leak diagnostics, targeted recovery drills, 3-question reassessment, and downloadable SHA-256 submission receipt) alongside Phase 3 private Vercel Blob archival (`sankofa-computelab-evidence`), Python/Node OOXML rubric grading (`/api/artifacts/upload`, `/api/py_grade`), and cross-device Lecturer Console moderation sync (`/api/cohort/*`, `/api/lecturer/*`).
 
-## Approval ownership
+## Wording approval and hosted evidence
 
-OhhttooeeXCIV is the designated product and teaching approver for the six claims above, N5 curriculum coverage and reuse decisions. This records the owner designation. Curriculum validation, asset-level reuse decisions and approval of claim wording are pending.
+The product owner approved the six revised learner disclosures on 5 December 2026. Campus-manager curriculum endorsement follows pilot release. Two to three campus managers will review the shipped curriculum.
+
+- [Mastery Pathway](https://sankofa-computelab.vercel.app/#learning) displayed selected practice and a device-local evidence label. Attachment persistence and review export still need a hosted demonstration.
+- [Practice Hub](https://sankofa-computelab.vercel.app/#practice) restored all six N6 quiz answers after refresh and scored the submitted attempt 6/6. [My Progress](https://sankofa-computelab.vercel.app/#progress) displayed 100% for the attempt.
+- [Feedback](https://sankofa-computelab.vercel.app/#feedback) showed Save local note. Save and reload were not exercised.
+- [College Notices](https://sankofa-computelab.vercel.app/#notices) displayed a notice and reported that the device notification test needed browser permission. Delivery was not exercised.
+
+The wider point-of-use audit and hosted N5, Office evidence and lecturer round-trip checks remain open. The revised disclosure limits the claims made on the overview while that evidence is gathered.
 
 ## Component library candidates
 
