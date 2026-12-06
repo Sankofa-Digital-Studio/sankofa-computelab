@@ -26,6 +26,10 @@ The product owner approved the six revised learner disclosures on 5 December 202
 
 The wider point-of-use audit and hosted N5, Office evidence and lecturer round-trip checks remain open. The revised disclosure limits the claims made on the overview while that evidence is gathered.
 
+## Legacy verification reference
+
+The [Compu Master student browser flow](https://github.com/Sankofa-Digital-Studio/compu-master/blob/main/docs/student-browser-verification-flow.md) records observable outcomes for learner identity, gate start, saved results, recovery and assigned support. Use those checkpoints for the remaining hosted N5 run. Check that the overview offers one action for a fresh learner, a learner resuming an attempt and a learner with released feedback. Confirm each action opens the correct attempt or feedback record. Legacy routes and event names belong to Compu Master. This reference is a test design for [CL-02](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/issues/2).
+
 ## Component library candidates
 
 CapabilityDisclosure accepts a label and an array of titled descriptions and destinations. It uses native keyboard-operable details and summary elements and the existing surface, text, border and accent tokens. Compare it with the library's SingleOpenAccordion before proposing a shared export. The course Select and IconTile are secondary candidates once another consuming screen demonstrates the need. Keep ComputeLab curriculum copy in the application.
