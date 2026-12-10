@@ -6,6 +6,7 @@
 
 ## 1.1.0-rc.2
 
+- Refresh affected transitive dependencies and verify the lockfile against npm advisories.
 - Resume the first incomplete learning-path proof. Send a clean diagnostic to practical learning and a diagnostic with missed skills to targeted repair.
 - Preserve assessment ownership and archived attempts when resuming a learner journey.
 
