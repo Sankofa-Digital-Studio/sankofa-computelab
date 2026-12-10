@@ -15,6 +15,16 @@ export function recommendedRepairs(course,run){
   return rank(a)-rank(b)
  })
 }
+export function firstIncompleteProof(weeks, proofs = {}) {
+ for(const week of weeks){
+  const index=week.sessions.findIndex((_,i)=>{
+   const proof=proofs?.[`${week.week}-${i+1}`]
+   return !proof?.completed||!proofComplete(proof)
+  })
+  if(index>=0)return {stage:week.week,session:index+1}
+ }
+ return {stage:weeks[0].week,session:1}
+}
 export function proofComplete(proof){return ['plan','evidence','correction'].every(k=>Boolean(proof?.[k]?.trim()))}
 export function repairComplete(q,attempt){return Boolean(attempt?.revealed&&attempt.answer?.trim()&&attempt.correction?.trim()&&q.answerPoints.every((_,i)=>attempt.points?.includes(i)))}
 // Local planning model from the repository, not an official eligibility decision.
