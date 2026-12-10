@@ -6,7 +6,7 @@ export function CapabilityDisclosure({ label, items }) {
       <summary>{label}</summary>
       <dl>
         {items.map(({ title, detail, route }) => (
-          <div key={route}>
+          <div key={title}>
             <dt><a href={'#' + route}>{title}</a></dt>
             <dd>{detail}</dd>
           </div>
