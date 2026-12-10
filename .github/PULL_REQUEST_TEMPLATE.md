@@ -11,4 +11,6 @@ Describe the change and link the issue.
 
 ## Evidence and rollout
 
-Record the test evidence, known limitations, and any steps needed to release or reverse this change.
+Record the commit, GitHub CI link, and deployment link when applicable. Record the expected and observed result for each linked acceptance criterion and mark cases that remain blocked.
+
+State the planned branch promotion order, the last known healthy deployment, and the rollback steps. Record any production effect, hosted configuration dependency, or follow-up issue.

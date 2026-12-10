@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {diagnostics, diagnosticResult, recommendedRepairs, marksPlan} from '../src/learning-model.js'
+import {diagnostics, diagnosticResult, recommendedRepairs, firstIncompleteProof, marksPlan} from '../src/learning-model.js'
 
 test('diagnoses are course-specific and prioritise repair for the missed skill', () => {
   const n5 = diagnostics.filter(question => question.course === 'cpn5')
@@ -31,4 +31,14 @@ test('marks planning distinguishes zero from pending and calculates the 40% boun
     valid: true, secured: 0, remaining: 50, complete: false, needed: 80,
   })
   assert.equal(marksPlan([50, 51, 30]).valid, false)
+})
+
+test('learning resumes the first incomplete proof and can revisit a finished path', () => {
+  const weeks = [{week: 1, sessions: [{}, {}]}, {week: 2, sessions: [{}]}]
+  const completed = {completed: true, plan: 'Plan', evidence: 'Evidence', correction: 'Correction'}
+  assert.deepEqual(firstIncompleteProof(weeks, {'1-1': {completed: true}}), {stage: 1, session: 1})
+  assert.deepEqual(firstIncompleteProof(weeks), {stage: 1, session: 1})
+  assert.deepEqual(firstIncompleteProof(weeks, {'1-1': completed}), {stage: 1, session: 2})
+  assert.deepEqual(firstIncompleteProof(weeks, {'1-1': completed, '1-2': completed}), {stage: 2, session: 1})
+  assert.deepEqual(firstIncompleteProof(weeks, {'1-1': completed, '1-2': completed, '2-1': completed}), {stage: 1, session: 1})
 })

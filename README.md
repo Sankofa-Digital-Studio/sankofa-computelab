@@ -1,6 +1,6 @@
 # Sankofa ComputeLab
 
-Mobile-first Vite + React PWA for Computer Practice N5 and N6.
+Mobile-first Vite and React PWA for formative Computer Practice N5 and N6. The pilot covers selected skills, with campus-manager curriculum endorsement scheduled after release.
 
 ## Capabilities and readiness
 
@@ -8,8 +8,8 @@ Mobile-first Vite + React PWA for Computer Practice N5 and N6.
 | --- | --- |
 | N5 and N6 practice | Level-specific study content and formative exercises. Coverage varies by topic. |
 | Automated marking | The built-in timed quiz is automatically marked. Practical activities and mock exams use self-marking. |
-| Practical evidence and progress | The current browser profile stores progress and evidence. Cross-device or shared lecturer access requires backend integration. |
-| Lecturer controls | Demo administration and learner records share a browser profile. Cohort permissions and secure answer release are pilot requirements. |
+| Practical evidence and progress | The current browser profile stores progress and evidence. Hosted Office uploads and shared records require separate deployment and workflow evidence. |
+| Lecturer controls | Local practice and hosted moderation have separate acceptance checks. Use synthetic records in approved pilot environments. |
 | Offline study | Cache the study shell with one online visit and download selected resources in advance. |
 | Notifications | Local notification testing is supported. Live push delivery requires integration. |
 
@@ -17,7 +17,7 @@ The 2027 pilot targets one existing N5 gate with a diagnostic, targeted practice
 
 ## Contributing and reporting
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
+See [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Security](SECURITY.md), [Support](SUPPORT.md), and the [release log](CHANGELOG.md).
 
 ## Release verification and branch policy
 
@@ -29,10 +29,17 @@ The 30 November 2026 baseline `d3f5723` passed [post-merge CI](https://github.co
 
 ## Development
 
+CI uses Node.js 22 and Python 3.12. Install the Python dependencies to exercise the Office evaluator tests.
+
 ```sh
-python -m pip install openpyxl==3.1.5 python-docx==1.2.0
 npm ci
+python -m pip install -r requirements.txt
 npm run dev
+```
+
+Run the release checks from a separate terminal:
+
+```sh
 npm test
 npm run build
 npm exec vite preview
@@ -98,7 +105,7 @@ The `#topic-2` workspace shares the reusable `TopicHub` + `topic-engine.js` arch
 
 - **Topic 3 (`#topic-3`)**: Closes the DHET N5 Topic 3 syllabus gap across 6 modules (Data/Information/Knowledge, Computational Thinking 4 pillars, Structured Tables/Keys/Queries, Verification vs Validation & Privacy, Consolidation, and 150-Mark Mastery) with 18 interactive Quick Checks.
 - **MS Office Consumption (`src/office-ingest.js`)**: Client-side OOXML ZIP parser that reads uploaded `.xlsx`, `.docx`, `.csv`, and `.txt` files directly in the browser to extract Excel formulas, `$` references, AutoFilter/DataValidation, Print Setup, Word Heading styles, Tab stops, Page breaks, and Mail Merge fields while flagging structural leaks. See [docs/MS_OFFICE_CONSUMPTION_PLAN.md](docs/MS_OFFICE_CONSUMPTION_PLAN.md).
-- **Lecturer Console (`#admin`) & Student–Lecturer Communication (`#feedback`)**: PIN-gated lecturer workspace (`SANKOFA-2026` pilot demo PIN) providing Cohort Diagnostics & CSV/TXT/JSON Reports, Integrity & Urgent Alerts, Custom Remediation Pathways, Gate Release/Hold Audit Logging, Student Help Ticket Triage, MS Office File Inspection, 9 Teaching Scripts/SOPs, and a live Compliance & Quality Matrix ([docs/COMPLIANCE_QUALITY_MATRIX.md](docs/COMPLIANCE_QUALITY_MATRIX.md)).
+- **Lecturer Console (`#admin`) & Student–Lecturer Communication (`#feedback`)**: Includes cohort diagnostics, reports, integrity alerts, remediation pathways, gate holds and releases, help tickets, Office inspection, and teaching scripts. Verify learner-to-lecturer routing and learner-visible replies in the approved pilot environment. See the [Compliance & Quality Matrix](docs/COMPLIANCE_QUALITY_MATRIX.md).
 - **Deployment Email Hook**: Run `npm run deploy:notify` after `vercel deploy --prod --yes` to email deployment summaries to `thosontula@gmail.com` and `ntulathoso@gmail.com` via `gmail`.
 
 ## Phase 4: N5 Gates 02–06 & N6 Modules 2–5 Hub (`#n6-hub`)
