@@ -84,3 +84,96 @@ This section tracks the GitHub pilot backlog CL-01–CL-20 against repository, C
 6. Add a restore/rollback rehearsal script and a reproducible marking calibration fixture set.
 
 **Evidence limitations:** GitHub and Vercel metadata, commit ancestry, repository documents and CI status were readable. No local browser/device session, real learner/lecturer credentials, cohort database access, or human classroom UAT was available in this review. Therefore no live interactive student journey, server-side cohort isolation, cross-device persistence, backup restore, curriculum sign-off or pilot outcome is claimed as verified.
+
+
+---
+
+## Weekly Review Addendum — 11 December 2026
+
+This addendum supersedes the branch, CI, PR and release observations in the 4 December section above. Task identifiers CL-01–CL-20 are unchanged. The scope remains **20 tasks**; no new CL task was added this week.
+
+### Progress against 4 December baseline
+
+- Evidence-covered implementation/verification: **8/20 (40%)**, unchanged from the previous baseline. No new task has sufficient acceptance evidence to increase this conservative numerator.
+- Fully accepted/closed tasks: **0/20**, unchanged. All 20 canonical CL issues remain open.
+- Scope: **20 → 20** (no denominator change). Do not count PRs, branches, deployments or duplicate issue references as additional tasks.
+- PR #27 merged approved pilot disclosure wording for CL-01, and PR #28 merged the 1.1.0-rc.2 release candidate. These are meaningful implementation/release changes, but do not independently satisfy the outstanding CL acceptance checks or human approvals.
+
+### Current branch and pull-request state
+
+Repository branch API snapshot on 11 December:
+- `main`: `f4b322571e8782e6924f8f5f326db333ba48ac96`
+- `dev`: `f4b322571e8782e6924f8f5f326db333ba48ac96`
+- `preview`: `f4b322571e8782e6924f8f5f326db333ba48ac96`
+
+These three release branches now point to the same exact commit. This resolves the prior 4 December dev/main/preview divergence. The merge commit is PR #28, “ComputeLab 1.1.0-rc.2 release candidate”, merged 10 December 2026. It has two parents: matrix commit `6f42be8a723f35379cd2ac0bbad373630e12f27a` and release candidate commit `35d578d017583c3c8ade2dc441f37d77fd1787d0`.
+
+Other visible branches at this snapshot:
+- `sankofa/compute-release-dec10`: `35d578d017583c3c8ade2dc441f37d77fd1787d0` (merged through PR #28; cleanup candidate after retention check).
+- `fix/cl-01-pilot-claims`: `a7c967a0a2b77daa7e14a2313b8af1da5d8c592a` (merged through PR #27; cleanup candidate).
+- `p0/claims-evidence`: `f74ee82d912c368d55627a4b92a57ac7a3ba9026` (historical merged branch; verify ancestry before cleanup).
+- `fix/qualification-navigation`: `67231c24db49de9558fd30103db86a25e075b4cf` (historical PR #24 branch; do not revive without a fresh diff).
+- `fix/assessment-resume-integrity`: `1b58626495f52010b769aadc85957b285328102b` (historical PR #25 branch; verify ancestry before cleanup).
+- `docs/community-health-issue-template`: `92b580597868a352328676379d5e97a1d1b049f5` and `docs/community-standards`: `569efa81449b4f24ddf28b84c9a90e063c05580d` (historical PR #22/#21 branches; verify ancestry before cleanup).
+- `fix/assessment-resume-integrity` and other feature branches should not be deleted solely because a PR is closed; compare exact ancestry and ensure no unique commits first.
+
+The branch API also reports these branches as unprotected. Branch protection/ruleset enforcement remains a release-hardening task.
+
+### CI evidence at the common release revision
+
+All three release branches have completed successful ComputeLab CI on the same merge revision:
+- [dev run 48501168556](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/48501168556) — success, `f4b322571e8782e6924f8f5f326db333ba48ac96`.
+- [preview run 48501384122](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/48501384122) — success, same SHA.
+- [main run 48501735555](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/48501735555) — success, same SHA.
+
+Earlier failures on `fix/cl-01-pilot-claims` at `3484cc4a`, `585d1c9a` and `a49f4548` were followed by successful CI on `a7c967a0` and successful CI on the final release SHA. They are historical branch-run failures, not a current red CI on main/dev/preview. Keep them visible in history; do not report them as unresolved current failures.
+
+### Pull requests and issue deduplication
+
+No open PRs were returned. Relevant merged PRs this cycle:
+- [PR #27](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/27) — approved pilot disclosure wording; merged to main 10 December.
+- [PR #28](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/28) — ComputeLab 1.1.0-rc.2; merged to dev 10 December, subsequently present at the common main/dev/preview SHA.
+- [PR #26](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/26) — student journey/navigation; merged to dev 3 December.
+- [PR #25](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/25) — assessment resume integrity; merged to dev 30 November.
+- [PR #24](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/24) — qualification navigation; merged to main 30 November.
+
+All **20 canonical CL issues (#1–#20) remain open** as of this review. Issue state is not equivalent to task acceptance. Keep one CL issue as the source of truth per task; attach PRs, CI runs, deployments and test evidence to that task rather than creating duplicate work items. CL-01 and CL-02 were updated on 10 December; CL-20 was also updated on 10 December.
+
+### Verification classification
+
+| Classification | Current result | Evidence / limitation |
+| --- | --- | --- |
+| Locally/repository verified | Release branches converge at `f4b32257`; PR #27/#28 merged; CI workflow reports success | GitHub branch, PR, commit and Actions APIs. No local checkout/browser test was run in this automation. |
+| CI verified | **3/3** release-branch runs successful on exact SHA `f4b32257` | Run links above. CI success is not a human acceptance result. |
+| Deployment verified | **Not verified this run** | Vercel project/deployment lookup returned no matching project/deployment in the connected Vercel account; GitHub deployment collection was not accessible through the approved fetch endpoint. Do not infer production deployment from merged PR or green CI. |
+| Unverified | CL-07 server-side cohort isolation; CL-09 marking calibration; CL-10 restore/rollback; CL-14 privacy/support acceptance; CL-16–CL-19 new learning-intelligence workflows; full CL-20 journey gate | No attached passing acceptance artifacts found in the matrix evidence. |
+| Blocked / approval-dependent | CL-01 final curriculum/claims and asset-rights approval; CL-11 ownership/sign-off; CL-14 policy approval | Requires designated teaching/product/owner approvals and documented decisions. |
+| Human UAT | CL-02–CL-06, CL-12, CL-13, CL-15 and CL-20 still need appropriate learner/lecturer/device or pilot evidence | Requires synthetic learner/lecturer rehearsal and then consented classroom participants where specified. Physical Android/iOS testing is not evidenced. |
+
+### Concrete next verification steps
+
+1. **CL-20 release journey:** execute a synthetic account journey from sign-in → diagnostic → submission → marking → feedback → lecturer review → fresh reassessment. Capture revision, environment, test account role, timestamps and redacted screenshots/logs. Add a CI artifact/required check for automated portions; keep human sign-off separate.
+2. **CL-07 cohort isolation:** test learner A, learner B in another cohort, assigned lecturer, unassigned lecturer and revoked user against API endpoints and storage objects. Every unauthorized read/write must fail server-side, not merely disappear from the UI.
+3. **CL-08 assessment recovery:** submit, interrupt network, refresh, resume on another device, retry the same submission and change item/rubric version. Assert one canonical attempt, preserved history and explicit source version.
+4. **CL-09 marking calibration:** create anonymised labelled cases for paraphrase, partial credit, plausible-but-wrong keyword answers and equivalent spreadsheet formulas. Compare blind lecturer marks with automated marks; define tolerance and mandatory moderation cases before enabling consequential marking.
+5. **CL-10 recovery:** restore a synthetic learner submission, rubric and mark into an isolated environment; verify hashes, audit history, access controls and rollback procedure.
+6. **CL-04 mobile UAT:** test current iOS Safari and Android Chrome on physical devices: keyboard/viewport, attachment, draft, submit, refresh, offline/reconnect, duplicate taps and receipt retrieval.
+7. **Branch protection:** enable required CI and review checks on main/dev/preview only after confirming the correct maintainers and required-check names; do not change access or reviewer policy without approval.
+8. **Branch cleanup:** compare each historical branch against main and delete only branches with no unique commits or required release evidence.
+
+### Deployment access and release limitation
+
+The connected Vercel project search and deployment listing returned no matching ComputeLab project/deployments. Therefore the prior 4 December production deployment reference is historical only; this run cannot confirm whether the 10 December release reached the production alias. Required next evidence: Vercel project access for the connected team, then deployment details showing the production alias, deployment ID, state and Git SHA. Until then, production deployment and live route behavior remain **unverified**.
+
+### Priority order — work that can proceed without owner decisions
+
+1. Add automated CL-20 journey contract and redacted evidence artifact; do not claim the human gate is satisfied.
+2. Add CL-07 negative authorization tests using synthetic roles/cohorts.
+3. Expand CL-08 interrupted-save, idempotency and version-history tests.
+4. Build CL-09 synthetic calibration fixtures and reporting (do not enable consequential auto-marking).
+5. Create CL-10 isolated restore/rollback rehearsal tooling.
+6. Prepare CL-04 Android/iOS test script and synthetic attachment pack.
+7. Produce a safe branch-cleanup candidate list after ancestry checks; do not delete protected evidence or alter branch protections without review.
+8. Obtain Vercel project access before any deployment promotion claim.
+
+**Access statement:** GitHub repository, branches, issues, PRs, commits and Actions metadata were accessible. The Vercel connection did not return the ComputeLab project. No production database, real student/lecturer credentials, physical devices or classroom participants were available. No live cohort, cross-device production journey, backup restore, curriculum sign-off or scored pilot is claimed as verified.
