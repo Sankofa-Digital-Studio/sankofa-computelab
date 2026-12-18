@@ -177,3 +177,78 @@ The connected Vercel project search and deployment listing returned no matching 
 8. Obtain Vercel project access before any deployment promotion claim.
 
 **Access statement:** GitHub repository, branches, issues, PRs, commits and Actions metadata were accessible. The Vercel connection did not return the ComputeLab project. No production database, real student/lecturer credentials, physical devices or classroom participants were available. No live cohort, cross-device production journey, backup restore, curriculum sign-off or scored pilot is claimed as verified.
+
+
+---
+
+## Weekly Review Addendum — 18 December 2026
+
+This addendum preserves the canonical CL-01–CL-20 task IDs and the prior 20-task scope. It supersedes time-sensitive branch/CI/issue observations above only where explicitly stated.
+
+### Progress against 11 December baseline
+
+- Evidence-covered tasks: **8/20 (40%)**, unchanged from the 11 December conservative baseline. No newly inspected evidence was sufficient to promote another task to evidence-covered/accepted status.
+- Fully accepted tasks: **0/20**; all 20 canonical CL issues remain open.
+- Scope: **20 → 20**; no denominator change. PRs, commits, workflow runs and duplicate references are evidence for existing tasks, not additional tasks.
+
+### Repository snapshot
+
+- Active branches returned by GitHub branch search: `dev`, `main`, `preview`. No additional branches were returned (the branch search cursor was exhausted).
+- The previous review recorded all three at `f4b322571e8782e6924f8f5f326db333ba48ac96`. New commits now exist after that baseline:
+  - `ba0e503c9e8e127d6dd064f01711cc15175ec250`
+  - `9fc2f73a17f8991fe21a2a2b69eb8cb729bac860`
+  - `c1977c8327fda4070eda94c51645701713cf6152`
+- Latest repository commit search result: [ba0e503c](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/commit/ba0e503c9e8e127d6dd064f01711cc15175ec250). The branch search endpoint returned branch names only, not head SHAs, so exact current head-to-branch mapping and ahead/behind counts could not be confirmed in this run. Do not assume the three branches remain synchronized.
+
+### CI results
+
+GitHub Actions push-event lookup returned successful ComputeLab CI runs for each of the following exact revisions:
+
+- [ba0e503c — run 49034878468](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/49034878468), plus runs 49034874143 and 49032550268.
+- [9fc2f73a — run 49032364498](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/49032364498).
+- [c1977c83 — run 48735797407](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/48735797407).
+- Baseline merge revision [f4b32257 — run 48501735555](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/48501735555); preview and dev runs 48501384122 and 48501168556 also succeeded.
+
+These are successful CI results on the named SHAs. They do not establish that every current branch head has passed unless the branch-to-SHA mapping is confirmed.
+
+### Issues, PRs and deduplication
+
+- GitHub issue search returned **20 open canonical issues**, CL-01 through CL-20. [Open issues](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/issues?q=is%3Aissue+is%3Aopen).
+- The connected GitHub search endpoint did not reliably distinguish PRs from issues when queried with the PR qualifier; its results contained the CL issue records. Therefore the current open-PR count is **not verified** in this run. [Pull requests page](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pulls).
+- Continue one canonical CL issue per acceptance outcome. Link commits, PRs, CI runs and deployment evidence to the existing issue; do not create duplicate tickets for the same requirement.
+
+### Verification classification
+
+| Class | Current evidence |
+| --- | --- |
+| Repository verified | Three named active branches returned; latest commit search includes ba0e503c. Exact branch head SHA mapping remains unavailable from the branch search response. |
+| CI verified | Successful push-triggered ComputeLab CI for ba0e503c, 9fc2f73a, c1977c83 and the prior f4b32257 release revision. |
+| Deployment verified | **None this run.** Vercel explicitly reports no project linked to this repository/commit for both production and preview lookups. |
+| Unverified | CL-07 server-side cohort isolation; CL-08 cross-device attempt recovery/idempotency; CL-09 marking calibration; CL-10 restore/rollback; CL-16–CL-19 learning-intelligence, transfer, exposure and replay workflows; complete CL-20 release journey. |
+| Blocked / approval-dependent | CL-01 claims and curriculum/asset-rights approval; CL-11 named teaching/product ownership and approvals; CL-14 privacy/support policy approval. |
+| Human UAT | CL-04 physical Android/iOS submission; CL-12 independent lecturer delivery; CL-13 scored N5 cohort pilot; CL-15 first-week rehearsal; learner/lecturer usability and end-to-end CL-20 sign-off. |
+
+### Concrete verification actions
+
+1. Fetch each branch ref SHA directly and compare `dev...main`, `preview...main`; record ahead/behind counts and inspect unique commits before any merge or cleanup.
+2. For CL-20, run synthetic sign-in → diagnostic → submission → marking → feedback → lecturer review → fresh reassessment; attach revision-bound logs and screenshots, and make the automated evidence artifact a required release check. Human sign-off remains separate.
+3. For CL-07, test learner, assigned lecturer, unrelated-cohort lecturer and revoked account against server endpoints and storage; prove unauthorized access is denied server-side.
+4. For CL-08, interrupt a submission, retry it, resume on another device and verify one canonical attempt plus immutable item/rubric versions.
+5. For CL-09, compare anonymised paraphrase, partial-credit, keyword-rich wrong-answer and equivalent-formula fixtures against blind lecturer labels; route uncertain cases to moderation.
+6. For CL-10, restore a synthetic submission, rubric and mark into an isolated environment; verify audit history, hashes and rollback.
+7. For CL-04, test physical Android Chrome and iOS Safari: keyboard/viewport, attachment, draft, submit, refresh, offline/reconnect, duplicate tap and receipt.
+8. For CL-12/15, have a second lecturer deliver the pack and rehearse enrolment, absence, disputed mark and lesson-change scenarios with recorded outcomes.
+
+### Work that can proceed without owner decisions
+
+1. Add synthetic CL-07 authorization-negative tests.
+2. Expand CL-08 retry/idempotency and version-history tests.
+3. Build CL-09 labelled calibration fixtures without enabling consequential automated marking.
+4. Add isolated CL-10 restore/rollback tooling.
+5. Implement automated portions of the CL-20 journey evidence gate while preserving a separate human approval.
+6. Prepare physical-device UAT scripts and synthetic Office attachments.
+7. Reconcile branch heads using explicit SHAs; do not reset branches or delete historical branches without ancestry checks.
+
+### Access limitations
+
+GitHub branch names, commit search, open issues, file content and Actions run metadata were accessible. The branch search response did not provide head SHAs. The PR-qualified search returned issue-shaped CL records and could not establish an accurate open-PR count. Vercel returned: **no Vercel project is linked to this repository or commit**, for both production and preview. No local checkout/browser, production database, learner/lecturer credentials, physical devices or classroom participants were available. Accordingly, live deployment, production route behavior, server-side cohort isolation, cross-device recovery, restore rehearsal and human UAT are not claimed as verified.
