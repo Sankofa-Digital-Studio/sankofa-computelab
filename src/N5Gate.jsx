@@ -1702,7 +1702,7 @@ export function N5Gate({ notify, onNav }) {
             <div>
               <strong>100% Gate Mastery — Targeted Recovery &amp; Reassessment Exempt</strong>
               <div className="compact">
-                You answered all {activeGateQuestions.length} {activeGate.code} items correctly with
+                You answered all {gateQuestions.length} {activeGate.code} items correctly with
                 zero skill leaks. Review your packet below and submit to seal your receipt.
               </div>
             </div>

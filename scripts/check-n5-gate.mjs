@@ -13,7 +13,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   page.setDefaultTimeout(8500)
   const pageErrors = []
-  page.on('pageerror', (err) => pageErrors.push(err.message))
+  page.on('pageerror', (err) => { pageErrors.push(err.message); console.error('Gate rendering error', err.message) })
 
   await page.addInitScript(() => {
     localStorage.setItem('sankofa-course', 'cpn5')
@@ -131,6 +131,8 @@ try {
   await page.getByRole('button', { name: /Lock & Submit Gate 01/i }).click()
   await page.getByText(/100% Mastery — Zero skill leaks detected/i).waitFor()
   await page.getByRole('button', { name: /Proceed to Final Submission/i }).click()
+  await page.getByText('You answered all 12 Gate 01 items correctly', {exact:false}).waitFor()
+  assert.equal(await page.locator('#n5g-recovery-heading, #n5g-reassess-heading').count(), 0)
   await page.getByRole('heading', { name: /Ready to seal N5 Gate 01/i }).waitFor()
   await page.getByRole('button', { name: /Submit N5 Gate 01/i }).click()
   await page.getByRole('heading', { name: /N5 Gate 01 Submitted & Locked/i }).waitFor()
