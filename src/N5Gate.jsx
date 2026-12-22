@@ -266,7 +266,7 @@ export function N5Gate({ notify, onNav }) {
       if (res.needsPassphraseSetup) {
         setNewPassphrase('')
         setConfirmPassphrase('')
-        notify?.('Identity verified. Create your private passphrase to lock your session.')
+        notify?.('Local roster match. Create a practice passphrase for this browser.')
       } else {
         resetAuthFields()
         notify?.(`Signed in as ${res.student.firstName} ${res.student.lastName} (${res.student.studentCode}).`)
@@ -289,16 +289,22 @@ export function N5Gate({ notify, onNav }) {
         setAuthError(res.error || 'Could not save passphrase.')
         return
       }
-      commitStore(res.store)
+      if (!commitStore(res.store, true)) {
+        setAuthError('Passphrase save failed. Keep this form open and submit it again when storage is available.')
+        return
+      }
       resetAuthFields()
-      notify?.(`Private passphrase saved. Welcome, ${res.session.firstName}!`)
+      notify?.(`Practice passphrase saved on this device. Welcome, ${res.session.firstName}!`)
     } finally {
       setAuthBusy(false)
     }
   }
 
   function handleSignOut() {
-    commitStore((prev) => signOutStudent(prev))
+    if (!commitStore((prev) => signOutStudent(prev), true)) {
+      notify?.('Sign-out failed. Stay with this device and retry sign-out before handing it over.')
+      return
+    }
     resetAuthFields()
     setConfirmEarlySubmit(false)
     setConfirmResetCycle(false)
@@ -624,7 +630,7 @@ export function N5Gate({ notify, onNav }) {
       <Header
         eyebrow="N5 LOCKED INTERVENTION SEQUENCE · GATES 01–06"
         title={activeGate.title}
-        description={`${activeGate.subtitle} · A timed practice gate. Check the result, correct missed skills and submit your practice packet.`}
+        description={`${activeGate.subtitle} · Local practice only. Use sample details and a new practice passphrase. A receipt does not confirm lecturer delivery.`}
       >
         {onNav && (
           <button className="btn outline" type="button" onClick={() => onNav('overview')}>

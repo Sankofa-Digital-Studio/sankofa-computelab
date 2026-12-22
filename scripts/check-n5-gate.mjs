@@ -33,7 +33,24 @@ try {
   await page.getByRole('button', { name: /Verify & Continue/i }).click()
   await page.locator('#n5g-new-passphrase').fill('Sankofa2026')
   await page.locator('#n5g-confirm-passphrase').fill('Sankofa2026')
-  await page.getByRole('button', { name: /Save Passphrase & Lock Session/i }).click()
+  const blockGateWrites = async () => page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key,value) {
+      if (key === 'sankofa-n5-gate-v1') throw new DOMException('Test quota','QuotaExceededError')
+      return original.call(this,key,value)
+    }
+    window.restoreGateWrites = () => { Storage.prototype.setItem = original }
+  })
+  const restoreGateWrites = () => page.evaluate(() => window.restoreGateWrites())
+  const gateSnapshot = () => page.evaluate(() => localStorage.getItem('sankofa-n5-gate-v1'))
+  const beforePassphrase = await gateSnapshot()
+  await blockGateWrites()
+  const savePassphrase = page.getByRole('button', { name: /Save Passphrase & Lock Session/i })
+  await savePassphrase.click()
+  await page.getByText(/Passphrase save failed/).waitFor()
+  assert.equal(await gateSnapshot(),beforePassphrase)
+  await restoreGateWrites()
+  await savePassphrase.click()
 
   // 3. Briefing -> Start Locked Gate
   await page.getByRole('heading', { name: /Ready to start N5 Gate 01/i }).waitFor()
@@ -105,7 +122,15 @@ try {
   assert.equal(overflow, false, 'Expected zero horizontal overflow at 390px viewport')
 
   // 9. Clear lock / Sign out -> Re-sign in with personal passphrase -> resumes Submitted state
-  await page.getByRole('button', { name: /Clear lock \/ Sign out/i }).click()
+  const beforeSignout = await gateSnapshot()
+  await blockGateWrites()
+  const signout = page.getByRole('button', { name: /Clear lock \/ Sign out/i })
+  await signout.click()
+  await page.getByText(/Sign-out failed/).waitFor()
+  assert.equal(await gateSnapshot(),beforeSignout)
+  await restoreGateWrites()
+  await signout.click()
+  console.log('PASS: failed passphrase and sign-out writes preserve the previous record and allow retry')
   await page.getByRole('heading', { name: /Sign in to N5 Gates 01/i }).waitFor()
   await page.getByRole('button', {name:/N5-101 · Lerato Mokoena/}).click()
 

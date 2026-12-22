@@ -106,7 +106,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
       <div className="n5g-callout-copy">
         <div className="eyebrow"><ShieldCheck size={14}/> N5 INTERVENTION SEQUENCE · GATES 01–06</div>
         <h3>Complete N5 Gates 01–06 &amp; Topic Hubs 1–5</h3>
-        <p>Sign in once with your cohort number, complete locked 50-minute Gates 01–06 sequentially, inspect Word/Excel files, and submit sealed SHA-256 verification packets.</p>
+        <p>Use a sample profile to practise timed gates in sequence, check Office files and download a local receipt. Your lecturer has not received it through this practice screen.</p>
       </div>
       <div className="button-row">
         <a className="btn primary" href="#n5-gate" onClick={e=>{e.preventDefault();onNav('n5-gate')}}>Open N5 Gates 01–06 <ArrowRight size={16}/></a>
@@ -120,7 +120,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
     {course==='cpn6'&&<section className="card n5g-callout" aria-label="N6 Modules 2-5 standalone workflow">
       <div className="n5g-callout-copy">
         <div className="eyebrow"><Layers3 size={14}/> N6 STANDALONE MODULE PACKS (MODS 2–5)</div>
-        <h3>Complete N6 System Software, Security &amp; Formula Mastery</h3>
+        <h3>Practise N6 system software, security and formulas</h3>
         <p>Work through Module 2 Formula Ladders, Module 3 Info Systems, Module 4 DOS/CLI Command Simulator, Module 5 Viruses &amp; Technical Wording Controls, and Word+Excel Handover checks.</p>
       </div>
       <div className="button-row">

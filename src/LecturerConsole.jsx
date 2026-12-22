@@ -316,7 +316,7 @@ export function LecturerConsole({ state, update, notify, leave }) {
       if (cloud?.ok && cloud.snapshot) setCloudSnapshot(cloud.snapshot)
     })
     setReplyDrafts((prev) => ({ ...prev, [issueId]: '' }))
-    notify?.('Reply sent to student.')
+    notify?.('Reply added here. Delivery to the learner is unconfirmed.')
   }
 
   function handleSendAlert(e) {
@@ -341,7 +341,7 @@ export function LecturerConsole({ state, update, notify, leave }) {
     })
     setAlertTitle('')
     setAlertMessage('')
-    notify?.(`Alert published to ${alertTarget === 'ALL' ? 'all learners' : alertTarget}.`)
+    notify?.(`Alert added here for ${alertTarget === 'ALL' ? 'all learners' : alertTarget}. Delivery is unconfirmed.`)
   }
 
   function handlePostNotice(e) {
@@ -1202,7 +1202,7 @@ export function LecturerConsole({ state, update, notify, leave }) {
                             : ''}
                           {r.sha256 ? `SHA-256: ${r.sha256.slice(0, 14)}…` : ''}
                           {r.receiptReferenceId ? ` · Gate Receipt: ${r.receiptReferenceId}` : ''}
-                          {r.blobPathname ? ' · Private Blob Stored' : ''}
+                          {r.blobPathname ? ' · Storage path recorded, retrieval unconfirmed' : ''}
                         </p>
                       )}
                     </div>
