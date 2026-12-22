@@ -32,6 +32,11 @@ try {
       }
       await page.addInitScript(c=>localStorage.setItem('sankofa-course',c),course)
       await page.goto(base+'#practice/quiz')
+      const shortcut = page.getByRole('combobox',{name:'Active course shortcut'})
+      await shortcut.waitFor()
+      const size = await shortcut.boundingBox()
+      assert.ok(size && size.width>=44 && size.height>=44 && size.x+size.width<=width)
+      assert.equal(await shortcut.inputValue(),course)
       await button('Start timed quiz').tap()
       const answer=page.locator('.options input').first()
       await answer.tap()

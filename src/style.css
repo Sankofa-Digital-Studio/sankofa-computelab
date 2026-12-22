@@ -1390,5 +1390,12 @@ main{max-width:1440px;margin:auto;padding:23px 16px 88px;outline:none}
   }
   .options { position: relative; }
   .options .sr-only { inset-inline-start: 0; top: 0; clip-path: inset(50%); }
-  .course-switch .sr-only { inset-inline-start: 0; top: 0; clip-path: inset(50%); }
+  /* The transparent native select overlays the visible course code.
+     WebKit can extend its option text past the hit target at mobile widths. */
+  .course-switch { overflow: hidden; min-width: 44px; min-height: 44px; }
+  .course-switch select {
+    min-width: 0; width: 100%; max-width: 100%; height: 100%;
+    -webkit-appearance: none; appearance: none; padding: 0; border: 0;
+    font-size: 16px; text-overflow: ellipsis;
+  }
 }
