@@ -3,24 +3,15 @@ import { createRequire } from 'node:module'
 import { preview } from 'vite'
 
 const require = createRequire(import.meta.url)
-let chromium
-try {
-  ;({ chromium } = require(process.env.COMPUTELAB_PLAYWRIGHT || 'playwright'))
-} catch {
-  console.log('SKIP: playwright not installed in environment; set COMPUTELAB_PLAYWRIGHT if located elsewhere.')
-  process.exit(0)
-}
+const { chromium } = require(process.env.COMPUTELAB_PLAYWRIGHT || 'playwright')
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 let browser
 try {
-  try {
-    browser = await chromium.launch({ channel: 'chromium' })
-  } catch {
-    browser = await chromium.launch({ channel: 'msedge' })
-  }
+  browser = await chromium.launch(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {})
 
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  page.setDefaultTimeout(8500)
   const pageErrors = []
   page.on('pageerror', (err) => pageErrors.push(err.message))
 
@@ -32,28 +23,31 @@ try {
   await page.goto(baseUrl)
 
   // 1. Navigate from N5 Overview CTA to #n5-gate
-  await page.getByRole('link', { name: /Open N5 Gate 01/i }).click()
+  await page.getByRole('link', { name: /Open N5 Gates 01/i }).click()
   await page.waitForURL('**/#n5-gate')
   assert.match(await page.locator('h1').innerText(), /Gate 01/)
 
   // 2. Auth: claim N5-101 and create private passphrase
   await page.getByRole('button', { name: /N5-101 · Lerato Mokoena/i }).click()
   await page.getByRole('button', { name: /Verify & Continue/i }).click()
-  await page.getByLabel('New private passphrase').fill('Sankofa2026')
-  await page.getByLabel('Confirm passphrase').fill('Sankofa2026')
+  await page.locator('#n5g-new-passphrase').fill('Sankofa2026')
+  await page.locator('#n5g-confirm-passphrase').fill('Sankofa2026')
   await page.getByRole('button', { name: /Save Passphrase & Lock Session/i }).click()
 
   // 3. Briefing -> Start Locked Gate
   await page.getByRole('heading', { name: /Ready to start N5 Gate 01/i }).waitFor()
+  await page.getByText('What unlocks the next gate?').click()
+  await page.getByText(/A lecturer hold/).waitFor()
   await page.getByRole('button', { name: /Start Locked Gate 01/i }).click()
 
   // 4. Locked Gate: answer all 12 questions (miss Q1 intentionally to trigger leak recovery)
   await page.getByText(/Locked Gate 01 in progress/i).waitFor()
   const cards = page.locator('article.n5g-question-card')
+  await cards.first().waitFor()
   const count = await cards.count()
   assert.equal(count, 12)
   for (let i = 0; i < count; i += 1) {
-    const optionIndex = i === 0 ? 0 : 0 // Q1 correctIndex is 1, others mostly 0
+    const optionIndex = 0 // Synthetic errors exercise the correction route
     await cards.nth(i).locator('input[type="radio"]').nth(optionIndex).check()
   }
   await page.getByRole('button', { name: /Lock & Submit Gate 01/i }).click()
@@ -111,10 +105,10 @@ try {
 
   // 9. Clear lock / Sign out -> Re-sign in with personal passphrase -> resumes Submitted state
   await page.getByRole('button', { name: /Clear lock \/ Sign out/i }).click()
-  await page.getByRole('heading', { name: /Sign in to N5 Gate 01/i }).waitFor()
+  await page.getByRole('heading', { name: /Sign in to N5 Gates 01/i }).waitFor()
   await page.getByLabel(/Allocated student number/i).fill('101')
   await page.getByLabel(/Surname/i).fill('Mokoena')
-  await page.getByLabel(/Initial access code or personal passphrase/i).fill('Sankofa2026')
+  await page.locator('#n5g-secret').fill('Sankofa2026')
   await page.getByRole('button', { name: /Verify & Continue/i }).click()
   await page.getByRole('heading', { name: /N5 Gate 01 Submitted & Locked/i }).waitFor()
 
@@ -122,8 +116,8 @@ try {
   await page.getByRole('button', { name: /Clear lock \/ Sign out/i }).click()
   await page.getByRole('button', { name: /N5-102 · Thabo Ndlovu/i }).click()
   await page.getByRole('button', { name: /Verify & Continue/i }).click()
-  await page.getByLabel('New private passphrase').fill('Sankofa2026')
-  await page.getByLabel('Confirm passphrase').fill('Sankofa2026')
+  await page.locator('#n5g-new-passphrase').fill('Sankofa2026')
+  await page.locator('#n5g-confirm-passphrase').fill('Sankofa2026')
   await page.getByRole('button', { name: /Save Passphrase & Lock Session/i }).click()
   await page.getByRole('button', { name: /Start Locked Gate 01/i }).click()
 
@@ -142,6 +136,17 @@ try {
   const receipt100 = await page.locator('.n5g-receipt-card').innerText()
   assert.match(receipt100, /Exempt \(100% Gate score\)/)
 
+  await page.getByRole('button', {name:'Start fresh practice cycle'}).click()
+  await page.getByRole('button', {name:'Confirm Fresh Cycle'}).click()
+  await page.getByRole('heading', {name:/Ready to start N5 Gate 01/i}).waitFor()
+  await page.reload()
+  await page.getByRole('heading', {name:/Ready to start N5 Gate 01/i}).waitFor()
+  const preserved = await page.evaluate(()=>{
+    const s=JSON.parse(localStorage.getItem('sankofa-n5-gate-v1'))
+    return [s.gateCycleArchive.at(-1).record.finalSubmission.recoveryExempt,
+      Boolean(s.recordsByStudent['N5-101'].finalSubmission),Boolean(s.recordsByStudent['N5-102'].finalSubmission)]
+  })
+  assert.deepEqual(preserved,[true,true,false])
   assert.deepEqual(pageErrors, [], 'Expected zero uncaught page errors')
   console.log('PASS: Full N5 Gate 01 (<100% recovery + 100% direct bypass) verified at 390x844')
 } finally {

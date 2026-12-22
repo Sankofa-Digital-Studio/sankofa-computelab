@@ -1352,3 +1352,12 @@ main{max-width:1440px;margin:auto;padding:23px 16px 88px;outline:none}
   main input, main select, main textarea { max-width: 100%; }
   main input[type=file] { width: 100%; }
 }
+.run-top .timer, .n5g-timer-bar .timer { flex: none; white-space: nowrap; overflow-wrap: normal; }
+.run-top > div { min-width: 0; }
+.run-question, .n5g-question-card { scroll-margin-top: 9rem; }
+@media(max-width:540px) {
+  .practice-warning { gap:.35rem; padding:.55rem; font-size:.84rem; }
+  .practice-warning span { flex-basis: 11rem; }
+  .practice-warning .btn { padding-inline:.55rem; }
+  .tabs { scroll-padding-inline: .5rem; }
+}

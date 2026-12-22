@@ -184,6 +184,7 @@ export function readGateStore(storage = browserStorage()) {
     }
     return {
       version: 1,
+      ...(Array.isArray(parsed.gateCycleArchive) ? {gateCycleArchive:parsed.gateCycleArchive} : {}),
       deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : '',
       session: parsed.session && typeof parsed.session === 'object' ? parsed.session : null,
       pendingAuth: parsed.pendingAuth && typeof parsed.pendingAuth === 'object' ? parsed.pendingAuth : null,
