@@ -15,7 +15,7 @@ const tabs = [['questions','Question bank'],['flashcards','Flashcards'],['quiz',
 const formats = [['guided','Guided'],['unguided','Unguided']]
 const unique = (rows, key) => [...new Set(rows.map(row=>row[key]))].sort()
 
-function QuestionCard({row,mode,bookmarked,toggleBookmark,commit,draft,saveDraft}) {
+function QuestionCard({row,mode,bookmarked,toggleBookmark,commit,draft,saveDraft,saveFailed}) {
   const [open,setOpen] = useState(false)
   const [attempt,setAttempt] = useState(draft?.attempt||'')
   const revealed = Boolean(draft?.attempt)
@@ -34,7 +34,7 @@ function QuestionCard({row,mode,bookmarked,toggleBookmark,commit,draft,saveDraft
       {revealed&&<div className="memo"><h4>Practice memo</h4><p>{row.check}</p>{!saved?<form onSubmit={e=>{e.preventDefault();commit([{id:row.id,app:row.app,skill:row.skill,course:row.course,earned:Number(earned),possible:row.marks,response:attempt,note:reflection,kind:'Self-marked practice'}]);saveDraft(row.id,{attempt,scored:true})}}>
         <div className="score-fields"><label className="field"><span>Self-mark / {row.marks}</span><input type="number" min="0" max={row.marks} step="1" value={earned} onChange={e=>setEarned(e.target.value)} required/></label><label className="field"><span>What would you change? (optional)</span><input value={reflection} onChange={e=>setReflection(e.target.value)}/></label></div>
         <button className="btn primary">Save score</button>
-      </form>:<div className="button-row"><span className="success"><Check size={16}/> Score saved</span><button className="btn outline" onClick={()=>{setAttempt('');setEarned('');setReflection('');saveDraft(row.id,null)}}><RotateCcw size={15}/> New attempt</button></div>}</div>}
+      </form>:<div className="button-row"><span className="success"><Check size={16}/> {saveFailed?'Score pending':'Score saved in this browser'}</span><button className="btn outline" onClick={()=>{setAttempt('');setEarned('');setReflection('');saveDraft(row.id,null)}}><RotateCcw size={15}/> New attempt</button></div>}</div>}
     </div>}
   </article>
 }
@@ -144,7 +144,7 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit,saveS
         <Select label="Exam alignment" value={filters.session} onChange={v=>set('session',v)} options={sessions.filter(s=>bank.some(q=>q.sessions.includes(s)))} all="All sessions"/>
       </div></div>}
       <div className="section-head question-results"><div><h2>{tab==='saved'?'Bookmarked questions':subset.length+' '+(subset.length===1?'question':'questions')}</h2><p>{mode==='guided'?'Guided practice includes a hint before you submit.':'Unguided practice keeps hints hidden.'}</p></div><div className="segmented">{formats.map(([id,label])=><button key={id} aria-pressed={mode===id} className={mode===id?'active':''} onClick={()=>setMode(id)}>{label}</button>)}</div></div>
-      <div className="stack">{(tab==='saved'?bookmarked:subset).map(row=><QuestionCard key={row.id} row={row} mode={mode} bookmarked={state.bookmarks.includes(row.id)} toggleBookmark={toggleBookmark} commit={commit} draft={state.drafts[row.id]} saveDraft={saveDraft}/>)}</div>
+      <div className="stack">{(tab==='saved'?bookmarked:subset).map(row=><QuestionCard saveFailed={saveFailed} key={row.id} row={row} mode={mode} bookmarked={state.bookmarks.includes(row.id)} toggleBookmark={toggleBookmark} commit={commit} draft={state.drafts[row.id]} saveDraft={saveDraft}/>)}</div>
       {!(tab==='saved'?bookmarked:subset).length&&<Empty icon={tab==='saved'?Bookmark:Search} title={tab==='saved'?'No bookmarks yet':'No matching questions'}>{tab==='saved'?'Use the bookmark icon beside a question to save it for review.':<button className="btn outline" onClick={()=>nextTab('questions')}>Clear filters</button>}</Empty>}
     </>}
     {tab==='flashcards'&&<Flashcards state={state} update={update} course={course}/>}

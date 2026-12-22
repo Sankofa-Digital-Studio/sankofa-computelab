@@ -132,7 +132,7 @@ function App(){
       <button className="icon-button close-menu" aria-label="Close navigation" onClick={()=>setMenu(false)}><X size={21}/></button>
       <div className="nav-label">{courses.find(row=>row.id===course)?.title}</div>
       <nav aria-label="Main navigation">{groups.map(([label,ids])=><React.Fragment key={label}><div className="nav-label">{label}</div>{ids.map(id=>visibleNav.find(row=>row[0]===id)).filter(Boolean).map(([id,label,Icon])=><a key={id} href={'#'+id} className={id===page?'active':''} aria-current={id===page?'page':undefined} onClick={()=>go(id)}><Icon size={18} strokeWidth={1.8}/><span>{label}</span></a>)}</React.Fragment>)}</nav>
-      <div className="sidebar-footer">{install&&<button className="btn outline install" onClick={async()=>{await install.prompt();setInstall(null)}}>Install ComputeLab</button>}<a href="#admin" className={'admin-link '+(page==='admin'?'active':'')} aria-current={page==='admin'?'page':undefined} onClick={()=>go('admin')}><Settings2 size={18}/> Lecturer console <ArrowUpRight size={15}/></a><p>Progress saved on this device</p></div>
+      <div className="sidebar-footer">{install&&<button className="btn outline install" onClick={async()=>{await install.prompt();setInstall(null)}}>Install ComputeLab</button>}<a href="#admin" className={'admin-link '+(page==='admin'?'active':'')} aria-current={page==='admin'?'page':undefined} onClick={()=>go('admin')}><Settings2 size={18}/> Lecturer console <ArrowUpRight size={15}/></a><p>{saveFailed?'Practice save unconfirmed':saveStatus==='saved'?'Practice saved in this browser':'Browser-local practice'}</p></div>
     </aside>
     <div className="workspace">
       <header className="topbar">

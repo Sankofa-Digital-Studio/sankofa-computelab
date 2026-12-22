@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
@@ -36,7 +37,7 @@ export function getTopicOwnerKey(gateStore) {
 /**
  * Read and normalize a Topic store from Web Storage without throwing on missing or corrupt JSON.
  */
-export function readTopicStore(storageKey, storage = globalThis.localStorage) {
+export function readTopicStore(storageKey, storage = browserStorage()) {
   const fallback = createInitialTopicStore()
   if (typeof storageKey !== 'string' || !storageKey.trim()) {
     return fallback
@@ -63,7 +64,7 @@ export function readTopicStore(storageKey, storage = globalThis.localStorage) {
 /**
  * Persist a Topic store to Web Storage safely.
  */
-export function writeTopicStore(storageKey, store, storage = globalThis.localStorage) {
+export function writeTopicStore(storageKey, store, storage = browserStorage()) {
   if (typeof storageKey !== 'string' || !storageKey.trim()) {
     return false
   }

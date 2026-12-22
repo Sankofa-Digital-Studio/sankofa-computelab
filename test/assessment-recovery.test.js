@@ -21,3 +21,10 @@ test('invalid answer keys and values cannot be marked even after expiry',()=>{
   for(const value of [1,[],{},false]) assert.equal(valid({...mock,answers:{m5:value}}),false)
   assert.equal(valid({...mock,answers:{m5:'working notes'}}),true)
 })
+test('a shortened timed quiz cannot score and a malformed archive cannot be discarded',()=>{
+  const full=[...quiz,{id:'q5b',course:'cpn5'}]
+  assert.equal(validateAssessment(run,'cpn5',full,bank),false)
+  assert.equal(validateAssessment({...run,ids:['q5b','q5']},'cpn5',full,bank),true)
+  const s={n5Run:run,assessmentRecovery:{older:1}}
+  assert.equal(archiveAssessment(s,'cpn5',run,'date'),s)
+})

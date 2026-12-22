@@ -10,7 +10,8 @@ export function openPracticeStorage(getStorage = () => globalThis.localStorage) 
     baseline = getStorage().getItem(key)
     if (baseline !== null) {
       const parsed = JSON.parse(baseline)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+      if ((parsed?.assessmentRecovery !== undefined && !Array.isArray(parsed.assessmentRecovery)) ||
+          !parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
           Object.entries(initial).some(([name, value]) =>
             Array.isArray(value) && name in parsed && !Array.isArray(parsed[name]))) {
         throw new Error('Invalid practice record')

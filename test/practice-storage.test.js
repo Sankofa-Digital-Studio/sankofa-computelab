@@ -41,7 +41,7 @@ test('silent writes are detected and interrupted read-back is recoverable', () =
   assert.equal(session.save(practice), 'saved')
 })
 test('never overwrite a changed or damaged record', () => {
-  for (const raw of ['[','[]','null','{"attempts":false}']) {
+  for (const raw of ['[','[]','null','{"attempts":false}','{"assessmentRecovery":{}}']) {
     const {open,storage} = fixture(raw)
     assert.equal(open().save(practice), 'invalid')
     assert.equal(storage.raw, raw)

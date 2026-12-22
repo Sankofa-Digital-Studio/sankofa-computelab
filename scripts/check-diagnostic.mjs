@@ -15,6 +15,9 @@ const hero = page => page.locator('.hero-actions .accent')
 const read = page => page.evaluate(()=>JSON.parse(localStorage.getItem('sankofa-study-v1')))
 async function widthCheck(page) {
   const widths = await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.clientWidth])
+  if(widths[0]>widths[1]) console.error('Overflowing elements',await page.evaluate(()=>
+    [...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>innerWidth+0.5)
+      .slice(0,15).map(el=>[el.tagName,el.className,el.getBoundingClientRect().right])))
   assert.ok(widths[0]<=widths[1], page.url() + ' overflow ' + widths.join(' > '))
 }
 async function snap(page, name) {
@@ -193,16 +196,24 @@ try {
     await page.close()
     console.log('PASS keyboard, width and six destinations',width)
   }
+  const denied=await browser.newPage({viewport:{width:320,height:568}})
+  await denied.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Disabled','SecurityError')}}))
+  await denied.goto(base)
+  await button(denied,'Retry save').waitFor({timeout:6000})
+  await button(denied,'Start diagnostic').click()
+  await widthCheck(denied)
+  await denied.close()
+  console.log('PASS storage disabled at startup')
   const page=await open(360,800)
   for(const course of ['cpn5','cpn6']) {
     await page.goto(base+'#overview')
-    await page.getByLabel('Active course').selectOption(course)
+    await page.getByLabel('Active course',{exact:true}).selectOption(course)
     await diagnostic(page)
     await quiz(page,course)
     console.log('PASS diagnostic, resume, memo, submission, score history',course)
   }
   await page.goto(base+'#overview')
-  await page.getByLabel('Active course').selectOption('cpn5')
+  await page.getByLabel('Active course',{exact:true}).selectOption('cpn5')
   await archive(page)
   console.log('PASS archive, failed write, retry, offline reload and reconnect')
   await page.close()

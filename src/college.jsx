@@ -378,6 +378,7 @@ export function Assignments({ course, state, update, notify, saveFailed }) {
           {
             id,
             assignment: assignment.id,
+            studentCode,
             title: assignment.title,
             course,
             file: file.name,
@@ -422,7 +423,7 @@ export function Assignments({ course, state, update, notify, saveFailed }) {
   }
 
   const courseReports = [...(officeStore.reports || [])]
-    .filter((r) => r.course === course)
+    .filter((r) => r.course === course && (r.studentCode || 'local-learner') === studentCode)
     .reverse()
     .slice(0, 6)
 
@@ -489,7 +490,7 @@ export function Assignments({ course, state, update, notify, saveFailed }) {
                 </button>
               </form>
               {state.submissions
-                .filter((v) => v.assignment === row.id)
+                .filter((v) => v.assignment === row.id && (v.studentCode || 'local-learner') === studentCode)
                 .slice()
                 .reverse()
                 .map((v) => (
