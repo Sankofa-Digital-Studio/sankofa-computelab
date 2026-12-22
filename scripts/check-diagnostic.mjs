@@ -207,13 +207,13 @@ try {
   const page=await open(360,800)
   for(const course of ['cpn5','cpn6']) {
     await page.goto(base+'#overview')
-    await page.getByLabel('Active course',{exact:true}).selectOption(course)
+    await page.locator('.page-head select[aria-label="Active course"]').selectOption(course)
     await diagnostic(page)
     await quiz(page,course)
     console.log('PASS diagnostic, resume, memo, submission, score history',course)
   }
   await page.goto(base+'#overview')
-  await page.getByLabel('Active course',{exact:true}).selectOption('cpn5')
+  await page.locator('.page-head select[aria-label="Active course"]').selectOption('cpn5')
   await archive(page)
   console.log('PASS archive, failed write, retry, offline reload and reconnect')
   await page.close()

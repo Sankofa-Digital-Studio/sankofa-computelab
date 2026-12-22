@@ -19,7 +19,7 @@ export function Empty({icon:Icon=BookMarked,title,children}) {
   return <div className="empty"><Icon size={25}/><h3>{title}</h3>{children && <div>{children}</div>}</div>
 }
 export function Select({label,options,value,onChange,all}) {
-  return <label className="field"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{options.map(option=>typeof option==='string' ? <option key={option}>{option}</option> : <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>
+  return <label className="field"><span>{label}</span><select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{options.map(option=>typeof option==='string' ? <option key={option}>{option}</option> : <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>
 }
 export function Dashboard({state,onNav,onPractice,questions,course,setCourse,courses}) {
   const touched = new Set(state.attempts.filter(row=>questions.some(q=>q.id===row.id && q.course===course)).map(row=>row.id))
