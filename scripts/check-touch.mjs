@@ -16,7 +16,20 @@ try {
       page.on('pageerror',err=>errors.push(err.message))
       const button = name => page.getByRole('button',{name,exact:true})
       const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('sankofa-study-v1')))
-      const fit = async () => assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
+      const fit = async () => {
+        const result = await page.evaluate(() => {
+          const {scrollWidth, clientWidth} = document.documentElement
+          const items = Array.from(document.querySelectorAll('body *'))
+            .filter(el=>el.getBoundingClientRect().right>clientWidth)
+            .map(el=>[el.tagName,el.getAttribute('class'),Math.round(el.getBoundingClientRect().right)])
+          return {scrollWidth,clientWidth,items:items.slice(0,25)}
+        })
+        if (result.scrollWidth>result.clientWidth) {
+          await page.screenshot({path:'proof/overflow-'+engine.name()+'.png'})
+          console.error('Touch overflow', JSON.stringify(result))
+        }
+        assert.ok(result.scrollWidth<=result.clientWidth)
+      }
       await page.addInitScript(c=>localStorage.setItem('sankofa-course',c),course)
       await page.goto(base+'#practice/quiz')
       await button('Start timed quiz').tap()

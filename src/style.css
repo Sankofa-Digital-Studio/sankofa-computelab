@@ -1361,3 +1361,13 @@ main{max-width:1440px;margin:auto;padding:23px 16px 88px;outline:none}
   .practice-warning .btn { padding-inline:.55rem; }
   .tabs { scroll-padding-inline: .5rem; }
 }
+
+/* Keep native fieldsets and long choices inside the practice column in WebKit. */
+@media (max-width: 540px) {
+  .shell, .run, .run-question .options { grid-template-columns: minmax(0,1fr); }
+  .run-question .options { width: 100%; margin-inline: 0; }
+  .run-question .options label { min-width: 0; min-height: 44px; }
+  .run-question .options input { flex: none; }
+  .run-question .options label span { min-width: 0; overflow-wrap: anywhere; }
+  .toast { inset-inline: 12px; transform: none; margin-inline: auto; width: fit-content; overflow-wrap: anywhere; }
+}
