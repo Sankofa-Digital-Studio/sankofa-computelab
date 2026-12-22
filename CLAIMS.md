@@ -33,3 +33,21 @@ The [Compu Master student browser flow](https://github.com/Sankofa-Digital-Studi
 ## Component library candidates
 
 CapabilityDisclosure accepts a label and an array of titled descriptions and destinations. It uses native keyboard-operable details and summary elements and the existing surface, text, border and accent tokens. Compare it with the library's SingleOpenAccordion before proposing a shared export. The course Select and IconTile are secondary candidates once another consuming screen demonstrates the need. Keep ComputeLab curriculum copy in the application.
+
+
+## 22 December candidate audit for local practice
+
+The 5 December overview approval above remains in place. The opening table is historical. [CL-11 ownership](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/issues/11#issuecomment-7086497238) assigns OhhttooeeXCIV the product and teaching review. Record a separate decision for new wording. Use synthetic profiles only. On Vercel Preview shared APIs are disabled. Production behaviour and the implementation notes above do not demonstrate shared service availability.
+
+| Claim and route | What to reproduce on the candidate | Limit |
+| --- | --- | --- |
+| [Courses](https://nated-compu-lab-git-fix-learner-recovery-1222-sanfoka-digital.vercel.app/#learning) | Switch between N5 and N6. Resume a partly answered diagnostic. | Selected material, campus review pending |
+| [Marking](https://nated-compu-lab-git-fix-learner-recovery-1222-sanfoka-digital.vercel.app/#practice/quiz) | Refresh an answer, submit once, then count six memos. | Practice only, formal calibration pending |
+| [Evidence](https://nated-compu-lab-git-fix-learner-recovery-1222-sanfoka-digital.vercel.app/#learning) | Attach a sample, reopen it, compare bytes and export the review. | Local copy, no verified lecturer receipt |
+| [Progress](https://nated-compu-lab-git-fix-learner-recovery-1222-sanfoka-digital.vercel.app/#progress) | Reopen score history in this browser. | No cross-device guarantee |
+| [Feedback](https://nated-compu-lab-git-fix-learner-recovery-1222-sanfoka-digital.vercel.app/#feedback) | Save a course note, reload and follow a matching local reply. | Delivery to another person unconfirmed |
+| [Notices](https://nated-compu-lab-git-fix-learner-recovery-1222-sanfoka-digital.vercel.app/#notices) | Open notices, deny the device test and inspect the outcome. | No delivery claim |
+
+[Chromium replay](scripts/check-diagnostic.mjs) and [Gate 01 replay](scripts/check-n5-gate.mjs) run on a local preview build. [Touch replay](scripts/check-touch.mjs) uses browser emulation. Link passing runs for the exact revision before crediting a check. Hosted interaction, physical recovery and manager endorsement require their own observations.
+
+Gate and Topic Hub language now distinguishes a local roster match, a self-check and a practice receipt. A recorded file path, local alert or console reply cannot prove retrieval or delivery. Keep CL-01 open for the remaining screens, export wording and dated owner acceptance. For each manager record build, campus, syllabus edition, topic, match or gap, correction, retest, decision and date. Keep student information out of the record.

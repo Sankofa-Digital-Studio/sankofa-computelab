@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 import repairs from './remediation-data.json' with { type: 'json' }
 import {
   EXTRA_REASSESSMENT_BANK,
@@ -169,7 +170,7 @@ export function createInitialGateStore() {
 /**
  * Read and normalize the Gate store from Web Storage without throwing on missing or corrupt data.
  */
-export function readGateStore(storage = globalThis.localStorage) {
+export function readGateStore(storage = browserStorage()) {
   const fallback = createInitialGateStore()
   if (!storage || typeof storage.getItem !== 'function') {
     return fallback
@@ -183,6 +184,7 @@ export function readGateStore(storage = globalThis.localStorage) {
     }
     return {
       version: 1,
+      ...(Array.isArray(parsed.gateCycleArchive) ? {gateCycleArchive:parsed.gateCycleArchive} : {}),
       deviceId: typeof parsed.deviceId === 'string' ? parsed.deviceId : '',
       session: parsed.session && typeof parsed.session === 'object' ? parsed.session : null,
       pendingAuth: parsed.pendingAuth && typeof parsed.pendingAuth === 'object' ? parsed.pendingAuth : null,
@@ -204,7 +206,7 @@ export function readGateStore(storage = globalThis.localStorage) {
 /**
  * Persist the Gate store to Web Storage safely.
  */
-export function writeGateStore(store, storage = globalThis.localStorage) {
+export function writeGateStore(store, storage = browserStorage()) {
   if (!storage || typeof storage.setItem !== 'function') {
     return false
   }

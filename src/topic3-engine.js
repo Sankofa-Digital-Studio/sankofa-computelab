@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 import {
   computeTopicSummary,
   createInitialTopicStore,
@@ -24,11 +25,11 @@ export function getTopic3OwnerKey(gateStore) {
   return getTopicOwnerKey(gateStore)
 }
 
-export function readTopic3Store(storage = globalThis.localStorage) {
+export function readTopic3Store(storage = browserStorage()) {
   return readTopicStore(TOPIC3_STORAGE_KEY, storage)
 }
 
-export function writeTopic3Store(store, storage = globalThis.localStorage) {
+export function writeTopic3Store(store, storage = browserStorage()) {
   return writeTopicStore(TOPIC3_STORAGE_KEY, store, storage)
 }
 

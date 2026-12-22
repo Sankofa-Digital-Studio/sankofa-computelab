@@ -11,7 +11,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # The pinned Playwright WebKit build requires a supported Linux image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +27,26 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Build the local practice preview
+        run: VERCEL_ENV=preview npm run build
+      - name: Exercise isolated learner journeys in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/learner" --ignore-scripts --no-save playwright-core@1.57.0
+          export COMPUTELAB_PLAYWRIGHT="$RUNNER_TEMP/learner/node_modules/playwright-core"
+          export CHROME_PATH="$(command -v google-chrome)"
+          node scripts/check-diagnostic.mjs
+          node scripts/check-n5-gate.mjs
+      - name: Check touch input and reload on mobile Chromium and WebKit
+        run: |
+          export COMPUTELAB_PLAYWRIGHT="$RUNNER_TEMP/learner/node_modules/playwright-core"
+          export CHROME_PATH="$(command -v google-chrome)"
+          node "$COMPUTELAB_PLAYWRIGHT/cli.js" install --with-deps webkit
+          node scripts/check-touch.mjs
+      - name: Retain synthetic viewport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: computelab-practice-${{ github.run_id }}
+          path: proof/*.png
+          if-no-files-found: warn
+          retention-days: 14
