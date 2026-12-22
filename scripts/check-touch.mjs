@@ -20,8 +20,8 @@ try {
         const result = await page.evaluate(() => {
           const {scrollWidth, clientWidth} = document.documentElement
           const items = Array.from(document.querySelectorAll('body *'))
-            .filter(el=>el.getBoundingClientRect().right>clientWidth)
-            .map(el=>[el.tagName,el.getAttribute('class'),Math.round(el.getBoundingClientRect().right)])
+            .filter(el=>el.getBoundingClientRect().right>clientWidth || el.scrollWidth>el.clientWidth+1)
+            .map(el=>[el.tagName,el.getAttribute('class'),Math.round(el.getBoundingClientRect().right),el.scrollWidth,el.clientWidth])
           return {scrollWidth,clientWidth,items:items.slice(0,25)}
         })
         if (result.scrollWidth>result.clientWidth) {

@@ -1368,6 +1368,27 @@ main{max-width:1440px;margin:auto;padding:23px 16px 88px;outline:none}
   .run-question .options { width: 100%; margin-inline: 0; }
   .run-question .options label { min-width: 0; min-height: 44px; }
   .run-question .options input { flex: none; }
-  .run-question .options label span { min-width: 0; overflow-wrap: anywhere; }
+  .run-question .options label { overflow-wrap: anywhere; }
   .toast { inset-inline: 12px; transform: none; margin-inline: auto; width: fit-content; overflow-wrap: anywhere; }
+}
+
+/* Make all five tools reachable without a sideways swipe on small screens.
+   Each row has equal-height touch targets and can grow with text zoom. */
+@media (max-width: 600px) {
+  .tabs[aria-label="Practice tools"], .tabs[aria-label="Progress views"] {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 4px;
+    overflow: visible;
+    padding: 0 0 6px;
+  }
+  .tabs[aria-label="Practice tools"] { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .tabs[aria-label="Practice tools"] button { grid-column: span 2; }
+  .tabs[aria-label="Practice tools"] button:nth-child(-n+2) { grid-column: span 3; }
+  .tabs[aria-label="Practice tools"] button, .tabs[aria-label="Progress views"] button {
+    min-width: 0; min-height: 44px; padding: 4px; white-space: normal;
+  }
+  .options { position: relative; }
+  .options .sr-only { inset-inline-start: 0; top: 0; clip-path: inset(50%); }
+  .course-switch .sr-only { inset-inline-start: 0; top: 0; clip-path: inset(50%); }
 }
