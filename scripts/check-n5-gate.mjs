@@ -23,9 +23,10 @@ try {
   await page.goto(baseUrl)
 
   // 1. Navigate from N5 Overview CTA to #n5-gate
+  await page.getByText('Explore course modules and intervention gates', {exact:true}).click()
   await page.getByRole('link', { name: /Open N5 Gates 01/i }).click()
   await page.waitForURL('**/#n5-gate')
-  assert.match(await page.locator('h1').innerText(), /Gate 01/)
+  await page.locator('h1').filter({hasText:/Gate 01/}).waitFor()
 
   // 2. Auth: claim N5-101 and create private passphrase
   await page.getByRole('button', { name: /N5-101 · Lerato Mokoena/i }).click()
@@ -106,8 +107,8 @@ try {
   // 9. Clear lock / Sign out -> Re-sign in with personal passphrase -> resumes Submitted state
   await page.getByRole('button', { name: /Clear lock \/ Sign out/i }).click()
   await page.getByRole('heading', { name: /Sign in to N5 Gates 01/i }).waitFor()
-  await page.getByLabel(/Allocated student number/i).fill('101')
-  await page.getByLabel(/Surname/i).fill('Mokoena')
+  await page.getByRole('button', {name:/N5-101 · Lerato Mokoena/}).click()
+
   await page.locator('#n5g-secret').fill('Sankofa2026')
   await page.getByRole('button', { name: /Verify & Continue/i }).click()
   await page.getByRole('heading', { name: /N5 Gate 01 Submitted & Locked/i }).waitFor()
