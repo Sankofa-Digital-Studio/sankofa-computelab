@@ -22,7 +22,6 @@ export function Select({label,options,value,onChange,all}) {
   return <label className="field"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{options.map(option=>typeof option==='string' ? <option key={option}>{option}</option> : <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>
 }
 export function Dashboard({state,onNav,onPractice,questions,course,setCourse,courses}) {
-  const journey=studentJourney(state,course)
   const touched = new Set(state.attempts.filter(row=>questions.some(q=>q.id===row.id && q.course===course)).map(row=>row.id))
   const count = questions.filter(row=>row.course===course).length
   const percent = count ? Math.round(touched.size/count*100) : 0
@@ -37,6 +36,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
   const gateStore = readGateStore()
   const [lecturerStore, setLecturerStore] = useState(() => readLecturerStore())
   const studentCode = gateStore?.session?.studentCode || 'local-learner'
+  const journey=studentJourney(state,course,{issues:lecturerStore.issues,studentCode})
 
   useEffect(() => {
     let active = true
@@ -93,7 +93,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
       </section>
     )}
     <section className="hero" aria-label="Recommended next action">
-      <div className="hero-copy"><div className="hero-kicker"><GraduationCap size={16}/> YOUR NEXT STEP</div><h2>{journey.next.title}</h2><p>{journey.next.description}</p><div className="hero-actions"><button className="btn accent" onClick={()=>onNav(journey.next.route)}>Continue learning <ArrowRight size={17}/></button><button className="btn hero-secondary" onClick={()=>onNav('library')}>Study materials</button></div></div>
+      <div className="hero-copy"><div className="hero-kicker"><GraduationCap size={16}/> YOUR NEXT STEP</div><h2>{journey.next.title}</h2><p>{journey.next.description}</p><div className="hero-actions"><button className="btn accent" onClick={()=>onNav(journey.next.route)}>{journey.next.action} <ArrowRight size={17}/></button><button className="btn hero-secondary" onClick={()=>onNav('library')}>Study materials</button></div></div>
     </section>
     <section className="card padded" aria-label="Learning journey" style={{marginTop:16}}>
       <div className="section-head"><div><h2>Your learning journey</h2><p>Follow the recommended sequence or revisit any stage.</p></div></div>

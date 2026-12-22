@@ -26,3 +26,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Build the local practice preview
+        run: VERCEL_ENV=preview npm run build
+      - name: Exercise isolated learner journeys in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/learner" --ignore-scripts --no-save playwright-core@1.57.0
+          export COMPUTELAB_PLAYWRIGHT="$RUNNER_TEMP/learner/node_modules/playwright-core"
+          export CHROME_PATH="$(command -v google-chrome)"
+          node scripts/check-diagnostic.mjs
+      - name: Retain synthetic viewport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: computelab-practice-${{ github.run_id }}
+          path: proof/*.png
+          if-no-files-found: warn
+          retention-days: 14

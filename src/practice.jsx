@@ -102,7 +102,7 @@ function MockBuilder({state,update,start,bank,course}) {
   </>
 }
 
-export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
+export function Practice({state,update,tab,setTab,app,setApp,course,commit,saveStatus,saveFailed}) {
   const [mode,setMode]=useState('guided')
   const [filters,setFilters]=useState(resetFilters)
   const set = (name,value)=>setFilters(s=>({...s,[name]:value}))
@@ -118,7 +118,7 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
   function archiveRun(){
     update(s=>archiveAssessment(s,course,storedRun,new Date().toISOString()))
     setConfirmArchive(false)
-    setRecoveryNotice('Previous assessment archived on this device. You can now start a new assessment.')
+    setRecoveryNotice('Previous assessment archived in this browser. You can start a new assessment.')
     nextTab(assessmentTab)
   }
   const runUpdate=course==='cpn5' ? fn=>update(s=>{const next=fn({...s,run:s.n5Run});return {...s,n5Run:next.run}}) : update
@@ -130,7 +130,8 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
     <Header eyebrow="EXAM PREPARATION" title="Practice Hub" description="Work through exam-style questions, test recall and rehearse under time pressure."/>
     <section className="card feature-card" aria-label="Assessment status">
       <p className="eyebrow">Computer Practice {course==='cpn5'?'N5':'N6'} · Assessment centre</p>
-      {recoveryNotice&&<p role="status">{recoveryNotice}</p>}
+      {saveFailed?<p>Changes pending in this tab. Save before leaving.</p>:saveStatus==='saved'&&storedRun&&<p role="status">{run?.recorded?'Submitted and marked in this browser.':'Saved in this browser.'}</p>}
+      {recoveryNotice&&!saveFailed&&<p role="status">{recoveryNotice}</p>}
       {storedRun&&!run?<><h2>Saved assessment needs attention</h2><p role="alert">This saved assessment has inconsistent or incomplete information. It cannot be marked safely. Your original answers are still on this device.</p><p>Archive the saved record to keep your work and unlock a fresh assessment.</p>{confirmArchive?<div className="button-row"><button className="btn primary" onClick={archiveRun}>Confirm archive and start fresh</button><button className="btn outline" onClick={()=>setConfirmArchive(false)}>Cancel</button></div>:<button className="btn primary" onClick={()=>setConfirmArchive(true)}>Archive and start again</button>}</>:run?<><h2>{run.recorded?'Assessment completed':run.finished||run.deadline<=Date.now()?'Assessment awaiting review':'Continue your assessment'}</h2><p>{run.title} · {run.kind==='mock'?'Mock exam':'Timed quiz'}</p><button className="btn primary" onClick={()=>nextTab(assessmentTab)}>{run.recorded?'View results':'Open assessment'} <ArrowRight size={16}/></button></>:<><h2>Ready to practise?</h2><p>Choose a timed skills check or a reusable mock exam. Answer checks appear only after submission or time expiry.</p><div className="button-row"><button className="btn primary" onClick={()=>nextTab('quiz')}>Timed quiz</button><button className="btn outline" onClick={()=>nextTab('mocks')}>Mock exams</button></div></>}
     </section>
     <nav className="tabs" aria-label="Practice tools">{tabs.map(([id,label])=><button key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>nextTab(id)}>{label}</button>)}</nav>

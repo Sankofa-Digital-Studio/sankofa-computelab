@@ -441,7 +441,7 @@ export function TopicHub({
               <strong>
                 Signed in: {session.firstName} {session.lastName} ({session.studentCode})
               </strong>{' '}
-              · Progress synced to your student record
+              · Practice on this device · shared progress is unconfirmed
             </span>
           ) : (
             <span>

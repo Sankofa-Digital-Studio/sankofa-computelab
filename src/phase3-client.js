@@ -61,6 +61,7 @@ export async function uploadAndGradeOfficeArtifact({
   rubricId = 'auto',
   receiptReferenceId = '',
 }) {
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) return { ok:false, error:'Local practice preview.' }
   try {
     if (!buffer || buffer.byteLength > 4_100_000) {
       return { ok: false, error: 'File exceeds 4 MB direct cloud upload window.' }
@@ -101,6 +102,7 @@ export async function downloadPrivateArtifact({ blobPathname, fileName, studentC
   const query = new URLSearchParams({ pathname: blobPathname })
   if (studentCode) query.set('studentCode', studentCode)
 
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) throw new Error('Local practice preview.')
   const res = await fetch(`/api/artifacts/download?${query.toString()}`, { headers })
   if (!res.ok) {
     const msg = await res.json().catch(() => ({}))
@@ -181,6 +183,7 @@ export function mergeStudentCloudStateIntoLocal(studentState) {
 }
 
 export async function syncStudentCloudWorkspace(payload) {
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) return { ok:false, error:'Local practice preview.' }
   try {
     const res = await fetch('/api/cohort/sync', {
       method: 'POST',
@@ -199,6 +202,7 @@ export async function syncStudentCloudWorkspace(payload) {
 }
 
 export async function pushStudentCloudAction(action, payload) {
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) return { ok:false, error:'Local practice preview.' }
   try {
     const res = await fetch('/api/student/action', {
       method: 'POST',
@@ -219,6 +223,7 @@ export async function pushStudentCloudAction(action, payload) {
 export async function fetchLecturerCloudSnapshot(pin) {
   const activePin = pin || getSessionLecturerPin()
   if (!activePin) return { ok: false, error: 'Missing lecturer PIN.' }
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) return { ok:false, error:'Local practice preview.' }
   try {
     const res = await fetch('/api/cohort/snapshot', {
       headers: { 'x-lecturer-pin': activePin },
@@ -237,6 +242,7 @@ export async function fetchLecturerCloudSnapshot(pin) {
 export async function pushLecturerCloudAction({ pin, action, payload, actor }) {
   const activePin = pin || getSessionLecturerPin()
   if (!activePin) return { ok: false, error: 'Missing lecturer PIN.' }
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) return { ok:false, error:'Local practice preview.' }
   try {
     const res = await fetch('/api/lecturer/action', {
       method: 'POST',
@@ -259,6 +265,7 @@ export async function pushLecturerCloudAction({ pin, action, payload, actor }) {
 export async function regradeArtifactCloud({ pin, blobPathname, fileName, studentCode, course, contextTag, rubricId, receiptReferenceId }) {
   const activePin = pin || getSessionLecturerPin()
   if (!activePin) return { ok: false, error: 'Missing lecturer PIN.' }
+  if (import.meta.env && import.meta.env.LOCAL_PRACTICE_PREVIEW) return { ok:false, error:'Local practice preview.' }
   try {
     const res = await fetch('/api/artifacts/regrade', {
       method: 'POST',

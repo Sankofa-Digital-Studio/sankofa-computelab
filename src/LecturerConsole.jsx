@@ -180,7 +180,7 @@ export function LecturerConsole({ state, update, notify, leave }) {
   async function handleUnlock(e) {
     e.preventDefault()
     const cleanPin = String(pinInput || '').trim()
-    const cloudCheck = await fetch('/api/lecturer/auth', {
+    const cloudCheck = import.meta.env.LOCAL_PRACTICE_PREVIEW ? null : await fetch('/api/lecturer/auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pin: cleanPin }),

@@ -1,3 +1,4 @@
+import { learnerTickets, unreadReply } from './student-journey.js'
 import { challenges, challengeSources } from './challenge-data'
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import {
@@ -311,7 +312,7 @@ export function Library({ state, update, course, setCourse, notify }) {
   )
 }
 
-export function Assignments({ course, state, update, notify }) {
+export function Assignments({ course, state, update, notify, saveFailed }) {
   const [busy, setBusy] = useState(false)
   const [rubricId, setRubricId] = useState('auto')
   const [officeStore, setOfficeStore] = useState(() => readOfficeIngestStore())
@@ -389,8 +390,8 @@ export function Assignments({ course, state, update, notify }) {
       form.reset()
       notify(
         report?.leakWarnings?.length
-          ? `Submission saved · ${report.leakWarnings.length} Office check warning(s) flagged.`
-          : 'Submission saved and MS Office structure verified.'
+          ? `Practice file saved here · ${report.leakWarnings.length} Office check warning(s) flagged.`
+          : 'Practice file saved here. Review the inspection details before sharing.'
       )
     } catch {
       notify('This device could not store the file.')
@@ -430,7 +431,7 @@ export function Assignments({ course, state, update, notify }) {
       <Header
         eyebrow="COURSEWORK & MS OFFICE CONSUMPTION"
         title="Assignments"
-        description="Attach your Microsoft Word (.docx), Excel (.xlsx), CSV, or OneNote export files. ComputeLab inspects formulas, references, styles, merge fields, and print setup automatically."
+        description="Use a sample file. Saving here does not confirm lecturer receipt. Available checks depend on the file format."
       />
       <div className="stack">
         <article className="card padded">
@@ -440,14 +441,14 @@ export function Assignments({ course, state, update, notify }) {
               <small>CLIENT-SIDE OOXML INSPECTOR</small>
               <h2>Check an MS Office file before submission</h2>
               <p className="compact">
-                Upload your `.xlsx`, `.docx`, `.csv`, or `.txt` practice file to verify live Excel formulas, `$` locks, Word Heading styles, Merge fields, and Print setup.
+                Select a practice file to inspect supported Office structures. A structure check cannot confirm the full answer or mark.
               </p>
             </div>
           </div>
           <div className="filters" style={{ marginTop: 10 }}>
             <label className="field">
-              <span>Server Rubric Evaluator Mode</span>
-              <select value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
+              <span>Requested rubric (requires a connected evaluator)</span>
+              <select disabled={import.meta.env.LOCAL_PRACTICE_PREVIEW} value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
                 <option value="auto">Auto-detect (.xlsx / .docx / .csv)</option>
                 <option value="excel-formulas-abs">Excel Formulas &amp; $ Anchors</option>
                 <option value="excel-sort-filter">Excel Sort, Filter &amp; Validation</option>
@@ -496,7 +497,7 @@ export function Assignments({ course, state, update, notify }) {
                     <div>
                       <strong>{v.file}</strong>
                       <p className="compact muted">
-                        Saved locally · {stamp(v.date)}
+                        {saveFailed?'Save unconfirmed':'Saved in this browser'} · {stamp(v.date)}
                         {v.officeSummary ? ` · ${v.officeSummary}` : ''}
                       </p>
                       {v.note && <p>{v.note}</p>}
@@ -619,7 +620,7 @@ export function Assignments({ course, state, update, notify }) {
   )
 }
 
-export function Feedback({ state, update, course, admin = false, notify }) {
+export function Feedback({ state, update, course, admin = false, notify, selected }) {
   const [lecturerStore, setLecturerStore] = useState(() => readLecturerStore())
   const [issueType, setIssueType] = useState('assessment')
   const [priority, setPriority] = useState('normal')
@@ -634,7 +635,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
     : 'Local Learner'
 
   const items = state.feedback
-    .filter((item) => (admin ? courses.some((c) => c.id === item.course) : item.course === course))
+    .filter((item) => (admin ? courses.some((c) => c.id === item.course) : item.course === course && (item.studentCode || 'local-learner') === studentCode))
     .slice()
     .reverse()
 
@@ -645,13 +646,26 @@ export function Feedback({ state, update, course, admin = false, notify }) {
   )
   const customPathway = lecturerStore.customPathways?.[studentCode] || null
   const gateDecision = lecturerStore.gateDecisions?.[studentCode] || null
-  const myTickets = (lecturerStore.issues || []).filter((i) =>
-    admin ? true : i.studentCode === studentCode || i.studentCode === 'local-learner'
-  )
-
+  const myTickets = admin ? (lecturerStore.issues || []) : learnerTickets(lecturerStore.issues, studentCode, course)
+  const target = !admin && selected && myTickets.find(t => encodeURIComponent(t.id) === selected)
+  const targetId = target?.id
+  const [ticketError, setTicketError] = useState(false)
+  useEffect(() => {
+    if (!targetId) return
+    const article = document.getElementById('reply-' + targetId)
+    article?.focus({preventScroll:true})
+    article?.scrollIntoView({block:'start'})
+  }, [targetId])
+  function markReviewed(ticket) {
+    const reply = unreadReply(ticket, state)
+    if (!reply) return
+    update(s => ({...s, reviewedReplies:{...s.reviewedReplies, [reply.key]:reply.id}}))
+  }
   function commitLecturer(next) {
-    setLecturerStore(next)
-    writeLecturerStore(next)
+    const saved=writeLecturerStore(next)
+    setTicketError(!saved)
+    if (saved) setLecturerStore(next)
+    return saved
   }
 
   useEffect(() => {
@@ -683,11 +697,11 @@ export function Feedback({ state, update, course, admin = false, notify }) {
       notify(res.error)
       return
     }
-    commitLecturer(res.store)
+    if (!commitLecturer(res.store)) return
     pushStudentCloudAction('create_issue', res.ticket)
     setSubject('')
     setDetails('')
-    notify('Help request saved and queued for Lecturer Console sync.')
+    notify('Help request saved here. Lecturer delivery is unconfirmed.')
   }
 
   function sendStudentReply(e, issueId) {
@@ -701,10 +715,10 @@ export function Feedback({ state, update, course, admin = false, notify }) {
       body,
     })
     if (res.ok) {
-      commitLecturer(res.store)
+      if (!commitLecturer(res.store)) return
       pushStudentCloudAction('student_reply', { studentCode, issueId, authorName: studentName, body })
       setFollowUpDrafts((p) => ({ ...p, [issueId]: '' }))
-      notify('Follow-up saved.')
+      notify('Follow-up saved here. Lecturer delivery is unconfirmed.')
     }
   }
 
@@ -716,7 +730,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
     if (!title || !body) return
     update((s) => ({
       ...s,
-      feedback: [...s.feedback, { id: crypto.randomUUID(), title, body, course, date: date(), replies: [] }],
+      feedback: [...s.feedback, { id: crypto.randomUUID(), title, body, course, studentCode, date: date(), replies: [] }],
     }))
     e.currentTarget.reset()
     notify('Feedback saved on this device.')
@@ -743,7 +757,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
           <Header
             eyebrow="STUDENT–LECTURER COMMUNICATION & HELP"
             title="Help, Issues & Lecturer Feedback"
-            description="Report technical or assessment issues, view lecturer alerts and your custom remediation pathway, and exchange replies."
+            description="Save a note or practise a help request in this browser. Check directly with your lecturer before relying on delivery."
           />
 
           {activeAlerts.length > 0 && (
@@ -822,6 +836,8 @@ export function Feedback({ state, update, course, admin = false, notify }) {
             </section>
           )}
 
+          {selected && !target && <p role="status">No matching reply is available for this learner and course.</p>}
+          {ticketError && <p role="alert">Could not save this change. Keep your text and retry after checking browser storage.</p>}
           <form className="card padded narrow" onSubmit={submitTicket}>
             <h2>Report an Issue / Request Lecturer Help</h2>
             <div className="filters">
@@ -865,7 +881,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
               />
             </label>
             <button className="btn primary">
-              <Send size={16} /> Submit Help Ticket
+              <Send size={16} /> Save help request
             </button>
           </form>
 
@@ -874,7 +890,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
               <h2>My Help &amp; Issue Threads ({myTickets.length})</h2>
               <div className="stack" style={{ marginTop: 8 }}>
                 {myTickets.map((t) => (
-                  <article className="card padded" key={t.id}>
+                  <article className="card padded reply-focus" tabIndex={-1} id={'reply-'+t.id} key={t.id}>
                     <div className="row-card">
                       <div>
                         <small>
@@ -893,6 +909,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
                         <p className="prewrap">{r.body}</p>
                       </div>
                     ))}
+                    {unreadReply(t,state) && <button type="button" className="btn outline" onClick={()=>markReviewed(t)}>Mark reply reviewed</button>}
                     {t.status !== 'resolved' && (
                       <form onSubmit={(e) => sendStudentReply(e, t.id)} style={{ marginTop: 8 }}>
                         <label className="field">
@@ -904,7 +921,7 @@ export function Feedback({ state, update, course, admin = false, notify }) {
                           />
                         </label>
                         <button className="btn outline" type="submit">
-                          Send follow-up
+                          Save follow-up
                         </button>
                       </form>
                     )}

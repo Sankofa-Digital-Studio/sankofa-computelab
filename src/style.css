@@ -1329,3 +1329,13 @@ main{max-width:1440px;margin:auto;padding:23px 16px 88px;outline:none}
     font-size: .81rem;
   }
 }
+
+.practice-warning {
+  position: sticky; top: 4.5rem; z-index: 8; display: flex; gap: .6rem;
+  align-items: center; flex-wrap: wrap; padding: .75rem; margin-bottom: 1rem;
+  background: #fff4dc; color: #57290c; border: 1px solid #ae5b19; border-radius: .75rem;
+}
+.practice-warning span { flex: 1 1 15rem; overflow-wrap: anywhere; }
+.practice-warning .btn { min-height: 44px; color: #57290c; border-color: currentColor; background: white; }
+.reply-focus { scroll-margin-top: 6rem; }
+.reply-focus:focus { outline: 3px solid currentColor; outline-offset: 3px; }
