@@ -252,3 +252,70 @@ These are successful CI results on the named SHAs. They do not establish that ev
 ### Access limitations
 
 GitHub branch names, commit search, open issues, file content and Actions run metadata were accessible. The branch search response did not provide head SHAs. The PR-qualified search returned issue-shaped CL records and could not establish an accurate open-PR count. Vercel returned: **no Vercel project is linked to this repository or commit**, for both production and preview. No local checkout/browser, production database, learner/lecturer credentials, physical devices or classroom participants were available. Accordingly, live deployment, production route behavior, server-side cohort isolation, cross-device recovery, restore rehearsal and human UAT are not claimed as verified.
+
+
+---
+
+## Weekly Review Addendum — 25 December 2026
+
+This addendum preserves all canonical task IDs CL-01–CL-20 and the existing syllabus matrix. It supersedes only the time-sensitive repository/CI/PR observations in the 18 December addendum.
+
+### Progress against 18 December baseline
+
+- Evidence-covered tasks: **8/20 (40%)**, unchanged. PR #31 adds meaningful automated and local-preview evidence for learner recovery/navigation, but CL-01, CL-02, CL-04, CL-08 and CL-20 remain open for their distinct acceptance conditions; the evidence is not counted as five completed tasks.
+- Fully accepted tasks: **0/20**. All 20 canonical CL issues remain open.
+- Scope: **20 → 20**, no denominator change. PRs, branches, test runs and screenshots remain evidence attached to existing CL issues, not additional tasks.
+
+### Active branches and current revision evidence
+
+GitHub branch search returned four branch names:
+- `main`
+- `dev`
+- `preview`
+- `fix/learner-recovery-1222`
+
+The branch-search response supplies names only, not head SHAs. Therefore exact current head-to-branch mapping, branch protection state and ahead/behind counts are **not verified** this run. Do not assume the release branches remain synchronized. PR #31 identifies reviewed feature commit `6a624dac6910d1d5f4440015c7b1e335a85cbedb`; verify its live head ref before merge.
+
+Latest previously identified main merge remains `ba0e503c9e8e127d6dd064f01711cc15175ec250` (PR #30). Its successful CI run is [49034878468](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/49034878468). Earlier CI also passed on `9fc2f73a17f8991fe21a2a2b69eb8cb729bac860` ([run 49032364498](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/49032364498)) and `c1977c8327fda4070eda94c51645701713cf6152` ([run 48735797407](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/48735797407)).
+
+### New open PR and CI evidence
+
+[PR #31 — Make the next learner action recoverable in a local-only practice preview](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/31) is **open and draft**, created 22 December 2026. It contributes to existing issues #1, #2, #4, #8 and #20; do not create duplicate tickets.
+
+Reviewed feature revision: `6a624dac6910d1d5f4440015c7b1e335a85cbedb`.
+
+- [Push CI run 50983532384](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/50983532384) — completed successfully on the exact reviewed revision.
+- PR description reports PR CI run [50983540532](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/50983540532), 90 passed / zero skipped, both build modes, Chromium replay at four widths, touch replay at Chromium 360×800 and WebKit 390×844, local save/read-back, stale-tab, archive recovery, keyboard navigation, offline reload, and private review export. Synthetic captures are in [artifact 17515132815](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/50983540532/artifacts/17515132815), reported with 14-day retention. These details are PR-reported evidence; the connected Actions lookup independently confirmed the successful push run, not the full browser execution.
+- PR reports the protected preview returned HTTP 200 with shared records disabled and shared operations rejected by client/router/upload guards. This is **PR-reported preview smoke evidence**, not proof of production deployment or server-side role isolation.
+- Known residual: at the narrowest tested viewport the primary action still requires scrolling. Real-phone recovery, cross-account authorization, durable server receipts and independent lecturer delivery remain unverified.
+- Preview is intentionally local-only/synthetic until identity and cohort controls are established. Do not promote the PR as proof of CL-07 or lecturer delivery.
+
+### Issues and deduplication
+
+GitHub issue search returns the canonical CL issue set #1–#20 as open. [Open issues](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/issues?q=is%3Aissue+is%3Aopen). PR search returns one open PR: [#31](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/31). Existing issue links in PR #31 are the correct deduplication map: #1, #2, #4, #8 and #20. No additional CL task IDs or duplicate issues should be created for this work.
+
+### Verification classification
+
+| Class | Current result |
+| --- | --- |
+| Repository / locally verified | GitHub returned four active branch names; PR #31 is open draft; feature commit `6a624dac...` is identified. No local checkout was run in this automation. Branch head SHAs remain unavailable from branch search. |
+| CI verified | Push CI run 50983532384 succeeded on exact revision `6a624dac...`. Prior CI successes remain on `ba0e503c...`, `9fc2f73a...` and `c1977c83...`; these do not prove every current branch head is green. |
+| Deployment verified | No Vercel project for this repository was returned. PR #31 reports protected preview HTTP 200, but no Vercel deployment ID, production alias or exact deployed SHA was independently returned. Production deployment is **not verified**. |
+| Unverified | CL-07 server-side cross-account/cohort isolation; CL-08 durable cross-device recovery and idempotency; CL-09 lecturer calibration; CL-10 restore/rollback; CL-14 policy acceptance; CL-16–CL-19; durable receipts; production journey. |
+| Blocked / approval-dependent | CL-01 final teaching/product claims and asset-rights approval; CL-11 curriculum/ownership sign-off; CL-14 privacy/support policy approval; PR #31 merge/release review. |
+| Human UAT | Physical Android/iOS recovery and attachments; independent lecturer delivery; scored N5 cohort; first-week rehearsal; end-to-end learner/lecturer acceptance. Local browser automation does not satisfy these. |
+
+### Concrete verification and next actions
+
+1. Fetch exact heads for `main`, `dev`, `preview`, and `fix/learner-recovery-1222`; compare refs and inspect unique commits before merge. Do not reset or delete branches based on names alone.
+2. Review PR #31 diff and all CI/artifacts; confirm the reported 90-pass suite and both build modes from the run itself. Resolve the narrow-viewport primary-action usability issue or explicitly document accepted behavior before merge.
+3. Verify local-only guards are enforced at server/API and storage boundaries, not only UI/router layers. Test unrelated cohort, revoked account, lecturer and learner roles; ensure no shared record/answer-key leakage.
+4. For CL-08, test real cross-device durable receipt, interrupted upload, retry/idempotency, stale tab and source-version retention against a configured backend. The local-only preview is not evidence of production persistence.
+5. Keep CL-20's automated journey artifact as a required CI gate, but require a separately recorded human approval for lecturer and learner acceptance.
+6. Prepare physical Android Chrome and iOS Safari tests: keyboard/viewport, course switching, attachment, draft, interrupted save, reload, offline/reconnect, duplicate submission and receipt retrieval.
+7. Continue CL-09 calibration fixtures and CL-10 isolated restore/rollback tooling without enabling consequential automated marking or touching real student data.
+8. Obtain Vercel project visibility and verify a deployment record with project, deployment ID, production alias, state and exact Git SHA before claiming release.
+
+### Access limitations
+
+GitHub branch-name search, issues, PR search, file content and commit-specific Actions metadata were available. The branch search did not return head SHAs. Vercel team context was accessible, but its linked-project list contained no `sankofa-computelab` project and project search returned zero matches. Thus no current Vercel deployment record, production alias or deployed SHA could be verified. No local checkout, real learner/lecturer accounts, production database, physical devices or classroom participants were available. Do not claim production deployment, server-side isolation, durable cross-device recovery, backup restoration or human UAT as complete.
