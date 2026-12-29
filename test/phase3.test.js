@@ -184,7 +184,8 @@ test('API router handles private artifact upload/download, student-scoped sync, 
     blobToken: '',
     envPin: 'SANKOFA-2026',
   })
-  const handler = createApiRouter({ repo, allowPythonRemote: false })
+  // This in-memory moderation fixture exercises shared mode. preview.test.js covers denial.
+  const handler = createApiRouter({ repo, allowPythonRemote: false, localPreview: false })
   const xlsx = buildDynamicXlsxBuffer()
 
   // 1. Upload Office artifact with Gate receipt
