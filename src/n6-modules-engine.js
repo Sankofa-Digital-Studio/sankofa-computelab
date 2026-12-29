@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 import { N6_MODULES, N6_MODULES_STORAGE_KEY } from './n6-modules-data.js'
 import {
   computeTopicSummary,
@@ -9,11 +10,11 @@ import {
   writeTopicStore,
 } from './topic-engine.js'
 
-export function readN6ModulesStore(storage = globalThis.localStorage) {
+export function readN6ModulesStore(storage = browserStorage()) {
   return readTopicStore(N6_MODULES_STORAGE_KEY, storage)
 }
 
-export function writeN6ModulesStore(store, storage = globalThis.localStorage) {
+export function writeN6ModulesStore(store, storage = browserStorage()) {
   return writeTopicStore(N6_MODULES_STORAGE_KEY, store, storage)
 }
 

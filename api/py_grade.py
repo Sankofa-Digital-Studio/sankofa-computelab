@@ -5,6 +5,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 
 try:
@@ -561,6 +562,9 @@ class handler(BaseHTTPRequestHandler):
         )
 
     def do_POST(self):
+        if os.environ.get("VERCEL_ENV") == "preview":
+            self._send_json(403, {"ok": False, "error": "Local practice preview."})
+            return
         try:
             length = int(self.headers.get("Content-Length") or "0")
             raw_body = self.rfile.read(length) if length > 0 else b"{}"
