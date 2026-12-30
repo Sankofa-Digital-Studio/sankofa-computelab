@@ -19,10 +19,9 @@ export function Empty({icon:Icon=BookMarked,title,children}) {
   return <div className="empty"><Icon size={25}/><h3>{title}</h3>{children && <div>{children}</div>}</div>
 }
 export function Select({label,options,value,onChange,all}) {
-  return <label className="field"><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{options.map(option=>typeof option==='string' ? <option key={option}>{option}</option> : <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>
+  return <label className="field"><span>{label}</span><select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{options.map(option=>typeof option==='string' ? <option key={option}>{option}</option> : <option key={option.id} value={option.id}>{option.title}</option>)}</select></label>
 }
 export function Dashboard({state,onNav,onPractice,questions,course,setCourse,courses}) {
-  const journey=studentJourney(state,course)
   const touched = new Set(state.attempts.filter(row=>questions.some(q=>q.id===row.id && q.course===course)).map(row=>row.id))
   const count = questions.filter(row=>row.course===course).length
   const percent = count ? Math.round(touched.size/count*100) : 0
@@ -37,6 +36,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
   const gateStore = readGateStore()
   const [lecturerStore, setLecturerStore] = useState(() => readLecturerStore())
   const studentCode = gateStore?.session?.studentCode || 'local-learner'
+  const journey=studentJourney(state,course,{issues:lecturerStore.issues,studentCode})
 
   useEffect(() => {
     let active = true
@@ -93,7 +93,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
       </section>
     )}
     <section className="hero" aria-label="Recommended next action">
-      <div className="hero-copy"><div className="hero-kicker"><GraduationCap size={16}/> YOUR NEXT STEP</div><h2>{journey.next.title}</h2><p>{journey.next.description}</p><div className="hero-actions"><button className="btn accent" onClick={()=>onNav(journey.next.route)}>Continue learning <ArrowRight size={17}/></button><button className="btn hero-secondary" onClick={()=>onNav('library')}>Study materials</button></div></div>
+      <div className="hero-copy"><div className="hero-kicker"><GraduationCap size={16}/> YOUR NEXT STEP</div><h2>{journey.next.title}</h2><p>{journey.next.description}</p><div className="hero-actions"><button className="btn accent" onClick={()=>onNav(journey.next.route)}>{journey.next.action} <ArrowRight size={17}/></button><button className="btn hero-secondary" onClick={()=>onNav('library')}>Study materials</button></div></div>
     </section>
     <section className="card padded" aria-label="Learning journey" style={{marginTop:16}}>
       <div className="section-head"><div><h2>Your learning journey</h2><p>Follow the recommended sequence or revisit any stage.</p></div></div>
@@ -106,7 +106,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
       <div className="n5g-callout-copy">
         <div className="eyebrow"><ShieldCheck size={14}/> N5 INTERVENTION SEQUENCE · GATES 01–06</div>
         <h3>Complete N5 Gates 01–06 &amp; Topic Hubs 1–5</h3>
-        <p>Sign in once with your cohort number, complete locked 50-minute Gates 01–06 sequentially, inspect Word/Excel files, and submit sealed SHA-256 verification packets.</p>
+        <p>Use a sample profile to practise timed gates in sequence, check Office files and download a local receipt. Your lecturer has not received it through this practice screen.</p>
       </div>
       <div className="button-row">
         <a className="btn primary" href="#n5-gate" onClick={e=>{e.preventDefault();onNav('n5-gate')}}>Open N5 Gates 01–06 <ArrowRight size={16}/></a>
@@ -120,7 +120,7 @@ export function Dashboard({state,onNav,onPractice,questions,course,setCourse,cou
     {course==='cpn6'&&<section className="card n5g-callout" aria-label="N6 Modules 2-5 standalone workflow">
       <div className="n5g-callout-copy">
         <div className="eyebrow"><Layers3 size={14}/> N6 STANDALONE MODULE PACKS (MODS 2–5)</div>
-        <h3>Complete N6 System Software, Security &amp; Formula Mastery</h3>
+        <h3>Practise N6 system software, security and formulas</h3>
         <p>Work through Module 2 Formula Ladders, Module 3 Info Systems, Module 4 DOS/CLI Command Simulator, Module 5 Viruses &amp; Technical Wording Controls, and Word+Excel Handover checks.</p>
       </div>
       <div className="button-row">

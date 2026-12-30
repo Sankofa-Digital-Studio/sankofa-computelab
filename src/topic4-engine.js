@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 import { TOPIC4_MODULES, TOPIC4_TITLE } from './topic4-data.js'
 import {
   computeTopicSummary,
@@ -33,14 +34,14 @@ export function getTopic4OwnerKey(gateStore) {
 /**
  * Read and normalize the Topic 4 store from Web Storage without throwing on missing or corrupt JSON.
  */
-export function readTopic4Store(storage = globalThis.localStorage) {
+export function readTopic4Store(storage = browserStorage()) {
   return readTopicStore(TOPIC4_STORAGE_KEY, storage)
 }
 
 /**
  * Persist the Topic 4 store to Web Storage safely.
  */
-export function writeTopic4Store(store, storage = globalThis.localStorage) {
+export function writeTopic4Store(store, storage = browserStorage()) {
   return writeTopicStore(TOPIC4_STORAGE_KEY, store, storage)
 }
 

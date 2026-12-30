@@ -86,13 +86,20 @@ async function parseUploadRequest(request) {
   }
 }
 
-export function createApiRouter({ repo = null, allowPythonRemote = true } = {}) {
+export function createApiRouter({ repo = null, allowPythonRemote = true, localPreview = process.env.VERCEL_ENV === 'preview' } = {}) {
   const getRepo = () => repo || getDefaultRepo()
 
   return async function handleApiRequest(request) {
     const startedAt = performance.now()
     const url = new URL(request.url)
     const pathname = url.pathname
+    // Do this before requesting a repository or parsing a learner payload.
+    if (localPreview) {
+      if (pathname === '/api/health' && request.method === 'GET') {
+        return jsonResponse({ok:true, mode:'local-practice', sharedRecords:false})
+      }
+      return jsonResponse({ok:false, error:'Shared records are disabled in the practice preview.'}, 403)
+    }
     const activeRepo = getRepo()
 
     try {

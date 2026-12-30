@@ -7,7 +7,8 @@ import { ChallengeLab } from './challenge'
 import { Practice, Progress } from './practice'
 import { Admin, Assignments, Feedback, Library, Notices } from './college'
 import { courses } from './data'
-import { commitAttemptRows,key,load } from './store'
+import { commitAttemptRows } from './store'
+import { openPracticeStorage } from './practice-storage.js'
 import questions from './questions.json'
 import { levelQuestions } from './level-practice'
 import './style.css'
@@ -48,7 +49,16 @@ function App(){
   const [page,setPage]=useState(pageFromHash)
   const [selectedChallenge,setSelectedChallenge]=useState(()=>window.location.hash.split('/')[1]||'')
   const [course,setCourse]=useState(()=>routeCourse(pageFromHash())||chosenCourse())
-  const [state,setState]=useState(load)
+  const [practiceStorage]=useState(openPracticeStorage)
+  const [state,setState]=useState(practiceStorage.state)
+  const [saveStatus,setSaveStatus]=useState(practiceStorage.status)
+  const saveFailed=!['ready','saved'].includes(saveStatus)
+  useEffect(()=>{
+    if(!saveFailed) return
+    const warn=event=>{event.preventDefault();event.returnValue=true}
+    window.addEventListener('beforeunload',warn)
+    return ()=>window.removeEventListener('beforeunload',warn)
+  },[saveFailed])
   const [tab,setTab]=useState(practiceTab)
   const [app,setApp]=useState('')
   const [menu,setMenu]=useState(false)
@@ -73,7 +83,17 @@ function App(){
     if(current===next)return
     stateRef.current=next
     setState(next)
-    try{localStorage.setItem(key,JSON.stringify(next))}catch{setTimeout(()=>notify('Browser storage is full or unavailable. Changes may be lost when you close the page.'),0)}
+    return persist(next)
+  }
+  function persist(next) {
+    const status=practiceStorage.save(next)
+    setSaveStatus(status)
+    if(status!=='saved') setToast('')
+    return status==='saved'
+  }
+  function retrySave(){
+    setToast('')
+    if(persist(stateRef.current)) notify('Practice saved in this browser.')
   }
   function chooseCourse(id){if(!courses.some(row=>row.id===id)||id===course)return;setCourse(id);setApp('');setTab('questions');setSelectedChallenge('');try{localStorage.setItem('sankofa-course',id)}catch{};go('overview')}
   function go(destination){const [id,detail='']=destination.split('/');const required=routeCourse(id);if(required&&required!==course){setCourse(required);setApp('');try{localStorage.setItem('sankofa-course',required)}catch{}}setPage(id);setSelectedChallenge(detail);if(id==='practice'&&detail)setTab(detail);setMenu(false);if(window.location.hash!=='#'+destination)window.location.hash=destination;window.scrollTo(0,0)}
@@ -82,7 +102,7 @@ function App(){
   function commit(rows,runId){
     update(s=>commitAttemptRows(s,rows,runId,new Date().toISOString()))
   }
-  const shared={state,update,course,notify}
+  const shared={state,update,course,notify,saveStatus,saveFailed}
   const visibleNav=nav.filter(([id])=>!routeCourse(id)||routeCourse(id)===course)
   const groups=[['YOUR LEARNING',['overview','learning','practice','progress']],['COURSE MATERIAL & EXERCISES',['topic-1','topic-2','topic-3','topic-4','topic-5','n6-hub','challenges','n5-gate']],['RESOURCES & SUPPORT',['library','assignments','feedback','notices']]]
   const pages={
@@ -100,7 +120,7 @@ function App(){
     'n6-hub':<N6ModulesHub notify={notify} onNav={go}/>,
     progress:<Progress {...shared} openPractice={openPractice} openChallenge={chooseChallenge}/>,
     assignments:<Assignments {...shared}/>,
-    feedback:<Feedback {...shared}/>,
+    feedback:<Feedback key={course} {...shared} selected={selectedChallenge}/>,
     notices:<Notices {...shared}/>,
     admin:<Admin {...shared} leave={()=>go('overview')}/>
   }
@@ -112,17 +132,25 @@ function App(){
       <button className="icon-button close-menu" aria-label="Close navigation" onClick={()=>setMenu(false)}><X size={21}/></button>
       <div className="nav-label">{courses.find(row=>row.id===course)?.title}</div>
       <nav aria-label="Main navigation">{groups.map(([label,ids])=><React.Fragment key={label}><div className="nav-label">{label}</div>{ids.map(id=>visibleNav.find(row=>row[0]===id)).filter(Boolean).map(([id,label,Icon])=><a key={id} href={'#'+id} className={id===page?'active':''} aria-current={id===page?'page':undefined} onClick={()=>go(id)}><Icon size={18} strokeWidth={1.8}/><span>{label}</span></a>)}</React.Fragment>)}</nav>
-      <div className="sidebar-footer">{install&&<button className="btn outline install" onClick={async()=>{await install.prompt();setInstall(null)}}>Install ComputeLab</button>}<a href="#admin" className={'admin-link '+(page==='admin'?'active':'')} aria-current={page==='admin'?'page':undefined} onClick={()=>go('admin')}><Settings2 size={18}/> Lecturer console <ArrowUpRight size={15}/></a><p>Progress saved on this device</p></div>
+      <div className="sidebar-footer">{install&&<button className="btn outline install" onClick={async()=>{await install.prompt();setInstall(null)}}>Install ComputeLab</button>}<a href="#admin" className={'admin-link '+(page==='admin'?'active':'')} aria-current={page==='admin'?'page':undefined} onClick={()=>go('admin')}><Settings2 size={18}/> Lecturer console <ArrowUpRight size={15}/></a><p>{saveFailed?'Practice save unconfirmed':saveStatus==='saved'?'Practice saved in this browser':'Browser-local practice'}</p></div>
     </aside>
     <div className="workspace">
       <header className="topbar">
         <div className="top-left"><button className="icon-button menu-button" aria-expanded={menu} aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={23}/></button><span className="top-crumb">{nav.find(item=>item[0]===page)?.[1]||'Lecturer Console'}</span><span className="mobile-brand">Sankofa ComputeLab</span></div>
         <div className="top-right"><span className={'status '+(!online?'offline':'')}>{online?<Wifi size={15}/>:<CloudOff size={15}/>} <span>{online?'Online':'Offline'}</span></span><a href="#notices" className="icon-button top-bell" aria-label="College notices" onClick={()=>go('notices')}><Bell size={19}/></a><label className="course-switch"><span className="avatar">{courses.find(row=>row.id===course)?.code}</span><select aria-label="Active course shortcut" value={course} onChange={e=>chooseCourse(e.target.value)}>{courses.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select><ChevronDown size={14}/></label></div>
       </header>
-      <main id="main-content" tabIndex={-1}><Suspense fallback={<div className="card padded">Loading workspace…</div>}>{(!routeCourse(page)||routeCourse(page)===course)?pages[page]:pages.overview}</Suspense></main>
+      <main id="main-content" tabIndex={-1}>
+        {import.meta.env.LOCAL_PRACTICE_PREVIEW&&<p className="learning-note">Local practice preview · Use sample work only. Shared records and lecturer delivery are off.</p>}
+        {saveFailed&&<section className="practice-warning" role="alert">
+          <span>{saveStatus==='conflict'?'Another tab changed your practice. Keep this tab open and copy your changes before reloading.':
+            saveStatus==='invalid'?'The saved record could not be read. It has been preserved. Copy your work before leaving.':
+            'Practice changes may be lost. Keep this tab open and retry after checking browser storage.'}</span>
+          {!['invalid','conflict'].includes(saveStatus)&&<button className="btn outline" onClick={retrySave}>Retry save</button>}
+        </section>}
+        <Suspense fallback={<div className="card padded">Loading workspace…</div>}>{(!routeCourse(page)||routeCourse(page)===course)?pages[page]:pages.overview}</Suspense></main>
     </div>
     <nav className="bottom-nav" aria-label="Quick navigation">{['overview','learning','practice','progress'].map(id=>visibleNav.find(row=>row[0]===id)).map(([id,label,Icon])=><a key={id} href={'#'+id} className={page===id?'active':''} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={19}/><span>{{overview:'Home',learning:'Learn',library:'Library',practice:'Practice',challenges:'Lab',progress:'Progress'}[id]}</span></a>)}<button onClick={()=>setMenu(true)} aria-label="More pages"><Menu size={19}/><span>More</span></button></nav>
-    {toast&&<div className="toast" role="status">{toast}</div>}
+    {toast&&!saveFailed&&<div className="toast" role="status">{toast}</div>}
   </div>
 }
 if(import.meta.env.PROD&&'serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))

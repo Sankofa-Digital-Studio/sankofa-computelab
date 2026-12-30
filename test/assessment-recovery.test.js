@@ -11,3 +11,20 @@ test('reject duplicate, unknown, cross-course and wrong-kind questions',()=>{for
 test('reject malformed saved assessment',()=>{for(const patch of [{answers:null},{answers:[]},{deadline:NaN},{kind:'other'},{id:''}])assert.equal(valid({...run,...patch}),false)})
 test('archive retains original record and isolates qualification slots',()=>{const other={id:'other'};const state={n5Run:run,run:other,assessmentRecovery:[{record:other}]};const next=archiveAssessment(state,'cpn5',run,'date');assert.equal(next.n5Run,null);assert.equal(next.run,other);assert.deepEqual(next.assessmentRecovery,[{record:other},{slot:'n5Run',record:run,archivedAt:'date'}]);assert.equal(state.n5Run,run)})
 test('archive refuses stale state and duplicate archive',()=>{const state={n5Run:run};assert.equal(archiveAssessment(state,'cpn5',{...run},'date'),state);const next=archiveAssessment(state,'cpn5',run,'date');assert.equal(archiveAssessment(next,'cpn5',run,'date'),next)})
+
+test('invalid answer keys and values cannot be marked even after expiry',()=>{
+  const bankWithOptions=[{...quiz[0],options:['A','B']}]
+  const check=answers=>validateAssessment({...run,answers},'cpn5',bankWithOptions,bank)
+  for(const answers of [{q6:0},{q5:'1'},{q5:-1},{q5:2},{q5:0.5},{q5:null}]) assert.equal(check(answers),false)
+  for(const answers of [{},{q5:0},{q5:1}]) assert.equal(check(answers),true)
+  const mock={...run,kind:'mock',ids:['m5']}
+  for(const value of [1,[],{},false]) assert.equal(valid({...mock,answers:{m5:value}}),false)
+  assert.equal(valid({...mock,answers:{m5:'working notes'}}),true)
+})
+test('a shortened timed quiz cannot score and a malformed archive cannot be discarded',()=>{
+  const full=[...quiz,{id:'q5b',course:'cpn5'}]
+  assert.equal(validateAssessment(run,'cpn5',full,bank),false)
+  assert.equal(validateAssessment({...run,ids:['q5b','q5']},'cpn5',full,bank),true)
+  const s={n5Run:run,assessmentRecovery:{older:1}}
+  assert.equal(archiveAssessment(s,'cpn5',run,'date'),s)
+})
