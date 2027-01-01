@@ -319,3 +319,88 @@ GitHub issue search returns the canonical CL issue set #1–#20 as open. [Open i
 ### Access limitations
 
 GitHub branch-name search, issues, PR search, file content and commit-specific Actions metadata were available. The branch search did not return head SHAs. Vercel team context was accessible, but its linked-project list contained no `sankofa-computelab` project and project search returned zero matches. Thus no current Vercel deployment record, production alias or deployed SHA could be verified. No local checkout, real learner/lecturer accounts, production database, physical devices or classroom participants were available. Do not claim production deployment, server-side isolation, durable cross-device recovery, backup restoration or human UAT as complete.
+
+
+---
+
+## Weekly Review Addendum — 1 January 2027
+
+This addendum preserves the original syllabus matrix and canonical task IDs CL-01–CL-20. It supersedes only time-sensitive repository, CI, issue/PR and deployment observations from 25 December 2026.
+
+### Progress against 25 December baseline
+
+- Evidence-covered tasks: **8/20 (40%)**, unchanged from 25 December.
+- Fully accepted tasks: **0/20**. The new issue #32 records additional recovery and device acceptance work, but maps to existing CL-03, CL-04, CL-05 and CL-20; it is not a new task.
+- Scope: **20 → 20 canonical tasks**, no denominator change. GitHub currently has **21 open issues** because issue #32 is a supplementary verification ticket, not CL-21. Keep it deduplicated against the existing CL issues.
+
+### Exact active branch heads
+
+GitHub branch search returned four active branch names: `main`, `dev`, `preview`, and `integration/studio-acceptance`.
+
+Individual branch lookup verified:
+- `main`: `9fb774556e750e7fa0d75926cbdd98dd0b5ff6dd` (25 December matrix review commit).
+- `dev`: `473f7dac0476015de48b147bd2fb442eb7f0a97d` (30 December merge of PR #33).
+- `preview`: `ba0e503c9e8e127d6dd064f01711cc15175ec250` (12 December merge of PR #30).
+- `integration/studio-acceptance`: active branch name returned; direct branch endpoint rejected slash-containing ref path, so its current head SHA is **not independently verified**. PR #33 records its merged head as `65d470f4610db799e4be6fa2592688847dd3a86d`.
+
+Release branches are **not synchronized**: dev is ahead of main through PR #33, while preview remains on the older 12 December revision. PR #34 is the open dev-to-main promotion PR. Do not claim main/preview contain the 30 December integration.
+
+### CI — exact revisions
+
+- [Run 52654430139](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/52654430139): **success**, push on `dev`, exact SHA `473f7dac0476015de48b147bd2fb442eb7f0a97d`, created 30 December 2026.
+- [Run 51745306802](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/51745306802): **success**, push on `main`, exact SHA `9fb774556e750e7fa0d75926cbdd98dd0b5ff6dd`, created 25 December 2026.
+- [Run 49034878468](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/actions/runs/49034878468): **success**, push on `preview`, exact SHA `ba0e503c9e8e127d6dd064f01711cc15175ec250`, created 12 December 2026.
+
+These are successful runs on the named heads; no new run was found for preview after 12 December. The successful dev CI does not establish production deployment.
+
+### Pull requests
+
+- [PR #33 — Integration/studio acceptance](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/33): **merged 30 December 2026** into dev. Merge commit / dev head: `473f7dac0476015de48b147bd2fb442eb7f0a97d`; merged head reported as `65d470f4610db799e4be6fa2592688847dd3a86d`.
+- [PR #34 — Dev](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/pull/34): **open**, base `main`, head `dev`; head SHA `473f7dac0476015de48b147bd2fb442eb7f0a97d`, base SHA `9fb774556e750e7fa0d75926cbdd98dd0b5ff6dd`. The PR body is still generic boilerplate with unchecked verification/rollout fields. Treat promotion as not ready for approval until exact acceptance evidence, deployment/rollback plan and UAT limitations are recorded.
+- No other open PR was returned by repository-scoped open-PR search.
+
+### Issues and deduplication
+
+Repository-scoped issue search returned **21 open issues**:
+- Canonical CL-01–CL-20: all remain open.
+- [Issue #32 — Verify local practice recovery across device restarts and landscape layouts](https://github.com/Sankofa-Digital-Studio/sankofa-computelab/issues/32), opened 29 December 2026. It explicitly maps to existing CL-03, CL-04, CL-05 and CL-20. Do not create another task or duplicate issue.
+
+Issue #32 reports PR #31's 90 local tests and preview HTTP 200, while keeping acceptance open. Its concrete outstanding checks are:
+1. Landscape touch and keyboard focus at mobile/tablet layouts (CL-05).
+2. Distinct offline answers after a cold restart in Android Chrome and iPhone Safari (CL-03/CL-04).
+3. Synthetic local-only practice only; verify no shared writes or lecturer-delivery claims.
+4. Retain preview denial until the acceptance evidence is reviewed.
+
+PR #31 remains referenced in the prior addendum; its implementation evidence is not an acceptance substitute. Do not count issue #32 or PR #31 as separate completed tasks.
+
+### Verification classification
+
+| Class | Current evidence |
+| --- | --- |
+| Locally / repository verified | GitHub metadata confirms branch heads for main, dev and preview, PR #33 merge, PR #34 open and issue #32. No local clone or local test execution was performed in this scheduled review. |
+| CI verified | Dev SHA `473f7dac...` passed run 52654430139; main SHA `9fb77455...` passed run 51745306802; preview SHA `ba0e503c...` passed run 49034878468. |
+| Deployment verified | **None this run.** Vercel project search for `sankofa-computelab` and `sankofa-computelab.vercel.app` returned zero projects; deployment lookup for the app returned zero records. No deployment ID, production alias or deployed SHA can be verified. |
+| Unverified | PR #34 promotion and its full checks; integration branch current head; production route; server-side cohort isolation; durable cross-device persistence/receipts; marking calibration; backup restore/rollback; all human acceptance criteria. |
+| Blocked / approval-dependent | PR #34 requires meaningful promotion evidence rather than boilerplate. CL-01/CL-11 curriculum, claims and asset-rights approval; CL-14 privacy/support policy approval. Vercel project access is missing for deployment verification. |
+| Human UAT | Android Chrome and iPhone Safari cold-restart/offline recovery; landscape touch/focus; physical attachment/submission; independent lecturer delivery/moderation; scored N5 cohort and first-week rehearsal. |
+
+### Regression and release risks
+
+- **Branch drift:** dev (`473f7dac...`) is ahead of main (`9fb77455...`) and preview (`ba0e503c...`). Preview is materially stale relative to the latest integration.
+- **Promotion evidence gap:** PR #34's generic unchecked template does not establish acceptance or rollback readiness.
+- **Device recovery gap:** issue #32 explicitly leaves cold-restart/offline answer persistence and landscape/focus checks outstanding.
+- **Deployment gap:** no Vercel project or deployment records are visible through the connected Vercel account. Do not call the current app production-deployed based on historical URL knowledge or CI.
+
+### Work that can proceed without owner decisions
+
+1. Review PR #34 diff and checks; replace boilerplate with a revision-specific release summary, exact CI links, linked CL issue IDs, rollback steps and honest UAT/deployment status.
+2. Compare `main...dev` and `preview...dev`; inventory unique commits and changed files. Do not force-push, reset or delete branches.
+3. Review PR #33 integration changes against the existing matrix; preserve task IDs and attach evidence to existing CL issues.
+4. Extend automated tests for landscape focus, offline cold restart, distinct N5/N6 answer state, stale-tab recovery and no-shared-write preview guards.
+5. Prepare a reproducible Android Chrome / iPhone Safari UAT protocol with expected results, synthetic fixtures and evidence capture.
+6. Continue CL-07 authorization boundary tests, CL-08 idempotent persistence tests, CL-09 lecturer calibration fixtures, CL-10 synthetic restore/rollback rehearsal and CL-20 journey evidence gate.
+7. Obtain Vercel project visibility and verify a real deployment record (project, deployment ID, target, alias, state and exact Git SHA) before making any production claim.
+
+### Access limitations
+
+GitHub repository metadata, branch lookups (except direct slash-containing integration ref), issue search, PR search, matrix content and commit-specific Actions runs were accessible. Vercel project searches for both app name and production domain returned zero projects; deployment search returned zero records. No local checkout/test execution, production database, learner/lecturer accounts, physical devices or classroom participants were available. Production deployment, server-side security, durable cross-device behavior, backup recovery and human UAT must remain unverified until their respective evidence is supplied.
