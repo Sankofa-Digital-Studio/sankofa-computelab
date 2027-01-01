@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 import { GATE_RUBRIC, LEAK_GUIDANCE, N5_ROSTER } from './n5-gate-data.js'
 import { getAllRoster, readGateStore } from './n5-gate-engine.js'
 import { computeTopicSummary, readTopicStore } from './topic-engine.js'
@@ -32,7 +33,7 @@ export function createInitialLecturerStore() {
   }
 }
 
-export function readLecturerStore(storage = globalThis.localStorage) {
+export function readLecturerStore(storage = browserStorage()) {
   const fallback = createInitialLecturerStore()
   if (!storage || typeof storage.getItem !== 'function') return fallback
   try {
@@ -58,7 +59,7 @@ export function readLecturerStore(storage = globalThis.localStorage) {
   }
 }
 
-export function writeLecturerStore(store, storage = globalThis.localStorage) {
+export function writeLecturerStore(store, storage = browserStorage()) {
   if (!storage || typeof storage.setItem !== 'function') return false
   try {
     storage.setItem(

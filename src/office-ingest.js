@@ -1,3 +1,4 @@
+import { browserStorage } from './browser-storage.js'
 export const OFFICE_INGEST_STORAGE_KEY = 'sankofa-office-ingest-v1'
 
 const textDecoder = new TextDecoder('utf-8')
@@ -811,7 +812,7 @@ export function createInitialOfficeIngestStore() {
   }
 }
 
-export function readOfficeIngestStore(storage = globalThis.localStorage) {
+export function readOfficeIngestStore(storage = browserStorage()) {
   const fallback = createInitialOfficeIngestStore()
   if (!storage || typeof storage.getItem !== 'function') return fallback
   try {
@@ -828,7 +829,7 @@ export function readOfficeIngestStore(storage = globalThis.localStorage) {
   }
 }
 
-export function writeOfficeIngestStore(store, storage = globalThis.localStorage) {
+export function writeOfficeIngestStore(store, storage = browserStorage()) {
   if (!storage || typeof storage.setItem !== 'function') return false
   try {
     storage.setItem(

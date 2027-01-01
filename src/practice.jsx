@@ -15,7 +15,7 @@ const tabs = [['questions','Question bank'],['flashcards','Flashcards'],['quiz',
 const formats = [['guided','Guided'],['unguided','Unguided']]
 const unique = (rows, key) => [...new Set(rows.map(row=>row[key]))].sort()
 
-function QuestionCard({row,mode,bookmarked,toggleBookmark,commit,draft,saveDraft}) {
+function QuestionCard({row,mode,bookmarked,toggleBookmark,commit,draft,saveDraft,saveFailed}) {
   const [open,setOpen] = useState(false)
   const [attempt,setAttempt] = useState(draft?.attempt||'')
   const revealed = Boolean(draft?.attempt)
@@ -34,7 +34,7 @@ function QuestionCard({row,mode,bookmarked,toggleBookmark,commit,draft,saveDraft
       {revealed&&<div className="memo"><h4>Practice memo</h4><p>{row.check}</p>{!saved?<form onSubmit={e=>{e.preventDefault();commit([{id:row.id,app:row.app,skill:row.skill,course:row.course,earned:Number(earned),possible:row.marks,response:attempt,note:reflection,kind:'Self-marked practice'}]);saveDraft(row.id,{attempt,scored:true})}}>
         <div className="score-fields"><label className="field"><span>Self-mark / {row.marks}</span><input type="number" min="0" max={row.marks} step="1" value={earned} onChange={e=>setEarned(e.target.value)} required/></label><label className="field"><span>What would you change? (optional)</span><input value={reflection} onChange={e=>setReflection(e.target.value)}/></label></div>
         <button className="btn primary">Save score</button>
-      </form>:<div className="button-row"><span className="success"><Check size={16}/> Score saved</span><button className="btn outline" onClick={()=>{setAttempt('');setEarned('');setReflection('');saveDraft(row.id,null)}}><RotateCcw size={15}/> New attempt</button></div>}</div>}
+      </form>:<div className="button-row"><span className="success"><Check size={16}/> {saveFailed?'Score pending':'Score saved in this browser'}</span><button className="btn outline" onClick={()=>{setAttempt('');setEarned('');setReflection('');saveDraft(row.id,null)}}><RotateCcw size={15}/> New attempt</button></div>}</div>}
     </div>}
   </article>
 }
@@ -102,7 +102,7 @@ function MockBuilder({state,update,start,bank,course}) {
   </>
 }
 
-export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
+export function Practice({state,update,tab,setTab,app,setApp,course,commit,saveStatus,saveFailed}) {
   const [mode,setMode]=useState('guided')
   const [filters,setFilters]=useState(resetFilters)
   const set = (name,value)=>setFilters(s=>({...s,[name]:value}))
@@ -118,7 +118,7 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
   function archiveRun(){
     update(s=>archiveAssessment(s,course,storedRun,new Date().toISOString()))
     setConfirmArchive(false)
-    setRecoveryNotice('Previous assessment archived on this device. You can now start a new assessment.')
+    setRecoveryNotice('Previous assessment archived in this browser. You can start a new assessment.')
     nextTab(assessmentTab)
   }
   const runUpdate=course==='cpn5' ? fn=>update(s=>{const next=fn({...s,run:s.n5Run});return {...s,n5Run:next.run}}) : update
@@ -130,7 +130,8 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
     <Header eyebrow="EXAM PREPARATION" title="Practice Hub" description="Work through exam-style questions, test recall and rehearse under time pressure."/>
     <section className="card feature-card" aria-label="Assessment status">
       <p className="eyebrow">Computer Practice {course==='cpn5'?'N5':'N6'} · Assessment centre</p>
-      {recoveryNotice&&<p role="status">{recoveryNotice}</p>}
+      {saveFailed?<p>Changes pending in this tab. Save before leaving.</p>:saveStatus==='saved'&&storedRun&&<p role="status">{run?.recorded?'Submitted and marked in this browser.':'Saved in this browser.'}</p>}
+      {recoveryNotice&&!saveFailed&&<p role="status">{recoveryNotice}</p>}
       {storedRun&&!run?<><h2>Saved assessment needs attention</h2><p role="alert">This saved assessment has inconsistent or incomplete information. It cannot be marked safely. Your original answers are still on this device.</p><p>Archive the saved record to keep your work and unlock a fresh assessment.</p>{confirmArchive?<div className="button-row"><button className="btn primary" onClick={archiveRun}>Confirm archive and start fresh</button><button className="btn outline" onClick={()=>setConfirmArchive(false)}>Cancel</button></div>:<button className="btn primary" onClick={()=>setConfirmArchive(true)}>Archive and start again</button>}</>:run?<><h2>{run.recorded?'Assessment completed':run.finished||run.deadline<=Date.now()?'Assessment awaiting review':'Continue your assessment'}</h2><p>{run.title} · {run.kind==='mock'?'Mock exam':'Timed quiz'}</p><button className="btn primary" onClick={()=>nextTab(assessmentTab)}>{run.recorded?'View results':'Open assessment'} <ArrowRight size={16}/></button></>:<><h2>Ready to practise?</h2><p>Choose a timed skills check or a reusable mock exam. Answer checks appear only after submission or time expiry.</p><div className="button-row"><button className="btn primary" onClick={()=>nextTab('quiz')}>Timed quiz</button><button className="btn outline" onClick={()=>nextTab('mocks')}>Mock exams</button></div></>}
     </section>
     <nav className="tabs" aria-label="Practice tools">{tabs.map(([id,label])=><button key={id} aria-current={tab===id?'page':undefined} className={tab===id?'active':''} onClick={()=>nextTab(id)}>{label}</button>)}</nav>
@@ -143,7 +144,7 @@ export function Practice({state,update,tab,setTab,app,setApp,course,commit}) {
         <Select label="Exam alignment" value={filters.session} onChange={v=>set('session',v)} options={sessions.filter(s=>bank.some(q=>q.sessions.includes(s)))} all="All sessions"/>
       </div></div>}
       <div className="section-head question-results"><div><h2>{tab==='saved'?'Bookmarked questions':subset.length+' '+(subset.length===1?'question':'questions')}</h2><p>{mode==='guided'?'Guided practice includes a hint before you submit.':'Unguided practice keeps hints hidden.'}</p></div><div className="segmented">{formats.map(([id,label])=><button key={id} aria-pressed={mode===id} className={mode===id?'active':''} onClick={()=>setMode(id)}>{label}</button>)}</div></div>
-      <div className="stack">{(tab==='saved'?bookmarked:subset).map(row=><QuestionCard key={row.id} row={row} mode={mode} bookmarked={state.bookmarks.includes(row.id)} toggleBookmark={toggleBookmark} commit={commit} draft={state.drafts[row.id]} saveDraft={saveDraft}/>)}</div>
+      <div className="stack">{(tab==='saved'?bookmarked:subset).map(row=><QuestionCard saveFailed={saveFailed} key={row.id} row={row} mode={mode} bookmarked={state.bookmarks.includes(row.id)} toggleBookmark={toggleBookmark} commit={commit} draft={state.drafts[row.id]} saveDraft={saveDraft}/>)}</div>
       {!(tab==='saved'?bookmarked:subset).length&&<Empty icon={tab==='saved'?Bookmark:Search} title={tab==='saved'?'No bookmarks yet':'No matching questions'}>{tab==='saved'?'Use the bookmark icon beside a question to save it for review.':<button className="btn outline" onClick={()=>nextTab('questions')}>Clear filters</button>}</Empty>}
     </>}
     {tab==='flashcards'&&<Flashcards state={state} update={update} course={course}/>}

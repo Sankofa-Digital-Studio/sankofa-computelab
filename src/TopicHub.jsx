@@ -441,7 +441,7 @@ export function TopicHub({
               <strong>
                 Signed in: {session.firstName} {session.lastName} ({session.studentCode})
               </strong>{' '}
-              · Progress synced to your student record
+              · Practice on this device · shared progress is unconfirmed
             </span>
           ) : (
             <span>
@@ -845,7 +845,7 @@ export function TopicHub({
             <div className={`t1-hint ${canMarkComplete ? 'ready' : ''}`} role="status">
               {canMarkComplete
                 ? modProgress.completedAt
-                  ? 'All requirements verified and module marked complete.'
+                  ? 'Module marked complete from your self-check.'
                   : `Quick Check passed, all ${checklistCount} checks ticked, and notes recorded. Ready to mark complete!`
                 : `To complete Section ${activeModule.sectionCode}: ${missingReqs.join('; ')}.`}
             </div>

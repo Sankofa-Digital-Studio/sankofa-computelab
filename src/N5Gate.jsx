@@ -1,3 +1,4 @@
+import { archiveGateCycle, openGateStorage } from './gate-storage.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -47,7 +48,6 @@ import {
   hasZeroLeaks,
   isGateExpired,
   isRecoveryComplete,
-  readGateStore,
   recordGateAnswer,
   recordGateConfidence,
   selectReassessmentQuestions,
@@ -56,7 +56,6 @@ import {
   submitLockedGate,
   submitReassessment,
   updateActiveStudentRecord,
-  writeGateStore,
 } from './n5-gate-engine.js'
 import { downloadFile, saveFiles } from './files.js'
 import { ingestOfficeFile, readOfficeIngestStore, recordOfficeInspection, writeOfficeIngestStore } from './office-ingest.js'
@@ -127,25 +126,27 @@ function getActiveStepperIndex(stage) {
 }
 
 export function N5Gate({ notify, onNav }) {
-  const [store, setStore] = useState(() => {
-    const loaded = readGateStore()
-    const { store: initialized } = getOrCreateDeviceId(loaded)
-    if (initialized !== loaded) {
-      writeGateStore(initialized)
-    }
-    return initialized
-  })
-
+  const [storage] = useState(() => openGateStorage())
+  const [store, setStore] = useState(() => getOrCreateDeviceId(storage.state).store)
+  const [storageStatus, setStorageStatus] = useState(storage.status)
   const storeRef = useRef(store)
-  storeRef.current = store
+  const unconfirmed = !['ready','saved'].includes(storageStatus)
 
-  function commitStore(updater) {
-    setStore((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater
-      storeRef.current = next
-      writeGateStore(next)
-      return next
-    })
+  useEffect(() => {
+    if (!unconfirmed) return
+    const warn = event => {event.preventDefault();event.returnValue = true}
+    window.addEventListener('beforeunload',warn)
+    return () => window.removeEventListener('beforeunload',warn)
+  }, [unconfirmed])
+
+  function commitStore(updater, requireSave = false) {
+    const next = typeof updater === 'function' ? updater(storeRef.current) : updater
+    const status = storage.save(next)
+    setStorageStatus(status)
+    if (requireSave && status !== 'saved') return false
+    storeRef.current = next
+    setStore(next)
+    return status === 'saved'
   }
 
   // Auth state
@@ -265,7 +266,7 @@ export function N5Gate({ notify, onNav }) {
       if (res.needsPassphraseSetup) {
         setNewPassphrase('')
         setConfirmPassphrase('')
-        notify?.('Identity verified. Create your private passphrase to lock your session.')
+        notify?.('Local roster match. Create a practice passphrase for this browser.')
       } else {
         resetAuthFields()
         notify?.(`Signed in as ${res.student.firstName} ${res.student.lastName} (${res.student.studentCode}).`)
@@ -288,16 +289,22 @@ export function N5Gate({ notify, onNav }) {
         setAuthError(res.error || 'Could not save passphrase.')
         return
       }
-      commitStore(res.store)
+      if (!commitStore(res.store, true)) {
+        setAuthError('Passphrase save failed. Keep this form open and submit it again when storage is available.')
+        return
+      }
       resetAuthFields()
-      notify?.(`Private passphrase saved. Welcome, ${res.session.firstName}!`)
+      notify?.(`Practice passphrase saved on this device. Welcome, ${res.session.firstName}!`)
     } finally {
       setAuthBusy(false)
     }
   }
 
   function handleSignOut() {
-    commitStore((prev) => signOutStudent(prev))
+    if (!commitStore((prev) => signOutStudent(prev), true)) {
+      notify?.('Sign-out failed. Stay with this device and retry sign-out before handing it over.')
+      return
+    }
     resetAuthFields()
     setConfirmEarlySubmit(false)
     setConfirmResetCycle(false)
@@ -565,7 +572,7 @@ export function N5Gate({ notify, onNav }) {
         gateRecord: getActiveStudentRecord(nextStoreSnapshot || storeRef.current, 'gate-01'),
         gateRecordsByGate: studentGateMap,
       }).catch(() => {})
-      notify?.(`N5 ${activeGate.code} submitted and sealed with a SHA-256 verification digest.`)
+      notify?.(`N5 ${activeGate.code} practice receipt created. Check local save status before leaving.`)
     } catch (err) {
       notify?.(err?.message || `Unable to finalize ${activeGate.code} submission.`)
     } finally {
@@ -604,7 +611,7 @@ export function N5Gate({ notify, onNav }) {
   }
 
   function handleResetFreshCycle() {
-    commitStore((prev) => updateActiveStudentRecord(prev, () => createBlankRecord(), activeGateId))
+    if (!commitStore(prev => archiveGateCycle(prev, activeGateId, createBlankRecord()), true)) return
     setConfirmResetCycle(false)
     setConfirmEarlySubmit(false)
     setShowRationale(false)
@@ -623,7 +630,7 @@ export function N5Gate({ notify, onNav }) {
       <Header
         eyebrow="N5 LOCKED INTERVENTION SEQUENCE · GATES 01–06"
         title={activeGate.title}
-        description={`${activeGate.subtitle} · 6-stage cycle: Sign-in, 50-min Locked Gate, Leak Report, Targeted Recovery, Reassessment & Sealed Submission.`}
+        description={`${activeGate.subtitle} · Local practice only. Use sample details and a new practice passphrase. A receipt does not confirm lecturer delivery.`}
       >
         {onNav && (
           <button className="btn outline" type="button" onClick={() => onNav('overview')}>
@@ -632,6 +639,13 @@ export function N5Gate({ notify, onNav }) {
         )}
       </Header>
 
+      {unconfirmed && <section className="practice-warning" role="alert">
+        <span>{storageStatus === 'conflict' || storageStatus === 'invalid'
+          ? 'The saved gate changed or could not be read. It has been preserved. Copy this work before leaving.'
+          : 'Gate changes are unconfirmed. Keep this screen open and retry before leaving.'}</span>
+        {!['invalid','conflict'].includes(storageStatus) &&
+          <button className="btn outline" onClick={()=>commitStore(storeRef.current)}>Retry gate save</button>}
+      </section>}
       {session && (
         <section className="n5g-identity-bar" aria-label="Active student session and Gate progress">
           <div className="n5g-identity-top">
@@ -653,6 +667,12 @@ export function N5Gate({ notify, onNav }) {
             </button>
           </div>
 
+          <details className="capability-disclosure">
+            <summary>What unlocks the next gate?</summary>
+            <p>Submit the previous timed gate or ask for lecturer release. A lecturer hold can keep a new gate locked. A timed score alone does not confirm lecturer approval.</p>
+            <p>Review your result. If skills need correction, complete the drills, show your work and try three fresh questions. A perfect score with no diagnosed gaps goes straight to packet review.</p>
+            {gateSequence.filter(g=>!g.unlocked).map(g=><p key={g.id}>{g.code} · {g.lockReason}</p>)}
+          </details>
           <div className="button-row" style={{ marginTop: 10 }} role="tablist" aria-label="Select N5 Gate 01 to 06">
             {gateSequence.map((g) => {
               const isSelected = g.id === activeGateId
@@ -1688,7 +1708,7 @@ export function N5Gate({ notify, onNav }) {
             <div>
               <strong>100% Gate Mastery — Targeted Recovery &amp; Reassessment Exempt</strong>
               <div className="compact">
-                You answered all {activeGateQuestions.length} {activeGate.code} items correctly with
+                You answered all {gateQuestions.length} {activeGate.code} items correctly with
                 zero skill leaks. Review your packet below and submit to seal your receipt.
               </div>
             </div>
@@ -1774,8 +1794,9 @@ export function N5Gate({ notify, onNav }) {
             <div>
               <div className="eyebrow">
                 <Sparkles size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                STAGE 5 · CONFIRMED SUBMISSION RECEIPT
+                STAGE 5 · PRACTICE RECEIPT
               </div>
+              <p>Local practice receipt. Lecturer delivery and approval remain unconfirmed.</p>
               <h2 id="n5g-submitted-heading">N5 {activeGate.code} Submitted &amp; Locked</h2>
               <p className="compact">
                 Reference <strong>{record.finalSubmission.referenceId}</strong> ·{' '}
@@ -1858,7 +1879,7 @@ export function N5Gate({ notify, onNav }) {
                 <div style={{ flex: 1 }}>
                   <strong>Start a fresh practice cycle?</strong>
                   <div className="compact">
-                    Download your receipt first. Starting a fresh cycle clears this{' '}
+                    Download a copy. Starting again archives this{' '}
                     {activeGate.code} receipt for {session.studentCode} on this device.
                   </div>
                   <div className="button-row" style={{ marginTop: 8 }}>
